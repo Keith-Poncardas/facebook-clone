@@ -1,0 +1,10 @@
+# Implementation Tasks: P3-S1 — Separate Friends & Following Systems
+
+- [x] Task 1: Add browser-safe keyset cursor codec (`packages/shared/src/cursor.ts`), social Zod schemas (`packages/shared/src/schemas/social.ts`), and `followsToggle` rate-limit policy (`packages/shared/src/server/rate-limiter.ts`), export them, and add shared unit tests (`packages/shared/src/__tests__/cursor-social.test.ts`).
+- [x] Task 2: Implement read-only relationship hydration & canonical pair helpers (`apps/web/src/lib/social-relationships.ts`), mutual friendships domain service (`apps/web/src/lib/friendships.ts`) with atomic reciprocal auto-accept & profile cache invalidation, and strictly independent follows domain service (`apps/web/src/lib/follows.ts`).
+- [x] Task 3: Implement testable Route Handler factories (`apps/web/src/lib/social-route-handlers.ts`) and wire all 12 Next.js API Route Handlers under `apps/web/src/app/api/{friends,follows,users/[username],social/relationship}/`.
+- [x] Task 4: Build independent social UI primitives (`relationship-actions.tsx`, `social-user-row.tsx`, `profile-social-panel.tsx`) and integrate them into `/u/[username]` (`profile-view.tsx` and `app/u/[username]/page.tsx`) while preserving zero private data leakage.
+- [x] Task 5: Build the protected `/friends` hub (`apps/web/src/components/social/friends-hub.tsx`, `apps/web/src/app/friends/page.tsx`) with 5 responsive tabs (`Friends`, `Requests`, `Sent`, `Followers`, `Following`), cursor pagination, and enable `prefetch: true` for `/friends` in `nav-items.ts`.
+- [x] Task 6: Add unit, route-handler, and component tests (`social-route-handlers.test.ts`, `social-ui.test.tsx`) covering canonical pair logic, CSRF/auth/validation/role guards, rate limits, and independent UI controls.
+- [x] Task 7: Add live PostgreSQL + Redis integration tests (`apps/web/src/__tests__/social-graph.integration.test.ts`) and multi-viewport Playwright E2E tests (`apps/web/e2e/friends-following.spec.ts`) covering AC-1 through AC-6.
+- [x] Task 8: Run configured checks (`atool verify P3-S1 --json`, `pnpm web:test:integration`, `pnpm test:e2e`) and resolve any issues.

@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+minimumReleaseAgeExclude:
+  - globals@17.15.0
+  - lucide-react@1.85.0
+  - tailwind-merge@3.7.2
+allowBuilds:
+  esbuild: true

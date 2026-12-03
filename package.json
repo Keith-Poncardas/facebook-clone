@@ -1,0 +1,36 @@
+{
+  "name": "facebook-clone",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @repo/web --filter @repo/realtime dev",
+    "dev:web": "pnpm --filter @repo/web dev",
+    "dev:realtime": "pnpm --filter @repo/realtime dev",
+    "build": "pnpm --filter @repo/shared --filter @repo/db --filter @repo/realtime build && pnpm --filter @repo/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @repo/web test:e2e",
+    "db:generate": "pnpm --filter @repo/db db:generate",
+    "db:migrate": "pnpm --filter @repo/db db:migrate",
+    "db:seed": "pnpm --filter @repo/db db:seed",
+    "db:test:integration": "pnpm --filter @repo/db test:integration",
+    "redis:test:integration": "pnpm --filter @repo/shared test:integration",
+    "realtime:test:integration": "pnpm --filter @repo/realtime test:integration",
+    "web:test:integration": "pnpm --filter @repo/web test:integration"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.15.0",
+    "eslint": "^9.39.0",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
