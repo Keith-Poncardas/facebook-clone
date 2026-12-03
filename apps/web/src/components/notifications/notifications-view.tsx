@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRealtime } from '@/components/realtime/realtime-provider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,11 @@ import {
   realtimePayloadToNotificationDto,
 } from '@/lib/notification-types';
 import { formatPostTimestamp } from '@/lib/post-types';
+import {
+  consumeRecentRealtimeArrival,
+  recordAuthoritativeUnreadCount,
+  recordOptimisticUnreadCount,
+} from '@/lib/unread-badge-store';
 import { cn } from '@/lib/utils';
 
 export interface NotificationsViewProps {
@@ -121,13 +127,16 @@ function dedupeNotifications(items: NotificationItemDto[]): NotificationItemDto[
   return result;
 }
 
+const NOTIFICATION_CLICK_MARK_READ_WAIT_MS = 400;
+
 export function NotificationsView({
   initialItems,
   initialNextCursor,
   initialUnreadCount,
   initialFilter = 'all',
 }: NotificationsViewProps) {
-  const { onNotificationNew } = useRealtime();
+  const router = useRouter();
+  const { status: realtimeStatus, onNotificationNew } = useRealtime();
   const [filter, setFilter] = React.useState<NotificationFilter>(initialFilter);
   const [items, setItems] = React.useState<NotificationItemDto[]>(initialItems);
   const [nextCursor, setNextCursor] = React.useState<string | null>(initialNextCursor);
@@ -144,6 +153,10 @@ export function NotificationsView({
   );
 
   const filterRef = React.useRef<NotificationFilter>(filter);
+  const refreshSeqRef = React.useRef(0);
+  const sawRealtimeDropRef = React.useRef(false);
+  const navigatingIdRef = React.useRef<string | null>(null);
+
   React.useEffect(() => {
     filterRef.current = filter;
   }, [filter]);
@@ -164,11 +177,14 @@ export function NotificationsView({
         return [incoming, ...prev];
       });
 
-      setUnreadCount((prev) =>
-        typeof event.unreadCount === 'number' && Number.isFinite(event.unreadCount)
-          ? Math.max(0, Math.floor(event.unreadCount))
-          : prev + 1,
-      );
+      setUnreadCount((prev) => {
+        const next =
+          typeof event.unreadCount === 'number' && Number.isFinite(event.unreadCount)
+            ? Math.max(0, Math.floor(event.unreadCount))
+            : prev + 1;
+        recordAuthoritativeUnreadCount('notifications', next);
+        return next;
+      });
     });
   }, [onNotificationNew]);
 
@@ -185,6 +201,7 @@ export function NotificationsView({
       const response = await fetch(`/api/notifications?${params.toString()}`, {
         method: 'GET',
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: { Accept: 'application/json' },
       });
 
@@ -207,6 +224,66 @@ export function NotificationsView({
     },
     [],
   );
+
+  const refreshNotificationsSilently = React.useCallback(async () => {
+    const targetFilter = filterRef.current;
+    const seq = ++refreshSeqRef.current;
+    try {
+      const data = await fetchNotificationsPage(targetFilter, null);
+      if (seq !== refreshSeqRef.current || filterRef.current !== targetFilter) {
+        return;
+      }
+      setItems(dedupeNotifications(data.items));
+      setNextCursor(data.nextCursor);
+      if (data.unreadCount !== null) {
+        setUnreadCount(data.unreadCount);
+        recordAuthoritativeUnreadCount('notifications', data.unreadCount);
+        dispatchUnreadNotificationsUpdated(data.unreadCount);
+      }
+    } catch {
+      // ignore transient errors on background sync
+    }
+  }, [fetchNotificationsPage]);
+
+  // Reconcile immediately if a live notification arrived right before navigation,
+  // or when returning to the tab / restoring from browser bfcache.
+  React.useEffect(() => {
+    if (consumeRecentRealtimeArrival('notifications')) {
+      void refreshNotificationsSilently();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotificationsSilently();
+      }
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void refreshNotificationsSilently();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [refreshNotificationsSilently]);
+
+  // Reconcile after a Socket.IO drop/reconnect so missed events appear immediately.
+  React.useEffect(() => {
+    if (realtimeStatus === 'reconnecting' || realtimeStatus === 'disconnected') {
+      sawRealtimeDropRef.current = true;
+      return;
+    }
+    if (realtimeStatus === 'connected' && sawRealtimeDropRef.current) {
+      sawRealtimeDropRef.current = false;
+      void refreshNotificationsSilently();
+    }
+  }, [realtimeStatus, refreshNotificationsSilently]);
 
   async function handleSwitchFilter(nextFilter: NotificationFilter) {
     if (nextFilter === filter && !errorMessage) {
@@ -276,6 +353,7 @@ export function NotificationsView({
     setErrorMessage(null);
     setMarkingIds((prev) => ({ ...prev, [notification.id]: true }));
     setUnreadCount(optimisticUnread);
+    recordOptimisticUnreadCount('notifications', optimisticUnread);
     dispatchUnreadNotificationsUpdated(optimisticUnread);
 
     setItems((prev) => {
@@ -314,6 +392,7 @@ export function NotificationsView({
       if (typeof payload.unreadCount === 'number' && Number.isFinite(payload.unreadCount)) {
         const next = Math.max(0, Math.floor(payload.unreadCount));
         setUnreadCount(next);
+        recordAuthoritativeUnreadCount('notifications', next);
         dispatchUnreadNotificationsUpdated(next);
       }
 
@@ -355,6 +434,7 @@ export function NotificationsView({
     setErrorMessage(null);
     setIsMarkingAll(true);
     setUnreadCount(0);
+    recordOptimisticUnreadCount('notifications', 0);
     dispatchUnreadNotificationsUpdated(0);
 
     setItems((prev) => {
@@ -387,6 +467,7 @@ export function NotificationsView({
 
       const nextUnread = Math.max(0, Math.floor(payload.unreadCount));
       setUnreadCount(nextUnread);
+      recordAuthoritativeUnreadCount('notifications', nextUnread);
       dispatchUnreadNotificationsUpdated(nextUnread);
       if (filterRef.current === 'unread' && nextUnread === 0) {
         setNextCursor(null);
@@ -398,6 +479,44 @@ export function NotificationsView({
       setErrorMessage('Network error while marking notifications as read.');
     } finally {
       setIsMarkingAll(false);
+    }
+  }
+
+  async function handleNotificationLinkClick(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    item: NotificationItemDto,
+  ) {
+    if (item.isRead) {
+      return;
+    }
+
+    const isPrimaryUnmodifiedClick =
+      event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+    if (!isPrimaryUnmodifiedClick) {
+      void handleMarkOneRead(item, { keepalive: true });
+      return;
+    }
+
+    event.preventDefault();
+    if (navigatingIdRef.current === item.id) {
+      return;
+    }
+    navigatingIdRef.current = item.id;
+
+    try {
+      const markPromise = handleMarkOneRead(item, { keepalive: true });
+      await Promise.race([
+        markPromise,
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, NOTIFICATION_CLICK_MARK_READ_WAIT_MS);
+        }),
+      ]);
+      router.push(item.href);
+    } finally {
+      if (navigatingIdRef.current === item.id) {
+        navigatingIdRef.current = null;
+      }
     }
   }
 
@@ -569,10 +688,8 @@ export function NotificationsView({
                   <Link
                     href={item.href}
                     prefetch={false}
-                    onClick={() => {
-                      if (!item.isRead) {
-                        void handleMarkOneRead(item, { keepalive: true });
-                      }
+                    onClick={(event) => {
+                      void handleNotificationLinkClick(event, item);
                     }}
                     className="flex min-w-0 flex-1 items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >

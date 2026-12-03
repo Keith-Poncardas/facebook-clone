@@ -1,8 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell, type AppShellUser } from '@/components/layout/app-shell';
+import { PRIMARY_NAV_ITEMS, SECONDARY_NAV_ITEMS } from '@/components/layout/nav-items';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { dispatchUnreadNotificationsUpdated } from '@/lib/notification-types';
+import {
+  recordOptimisticUnreadCount,
+  resetUnreadBadgeStore,
+} from '@/lib/unread-badge-store';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -35,6 +40,7 @@ describe('AppShell', () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.cookie = 'sb_theme=; Path=/; Max-Age=0';
+    resetUnreadBadgeStore();
     vi.clearAllMocks();
   });
 
@@ -127,5 +133,29 @@ describe('AppShell', () => {
 
     expect(screen.queryByTestId('desktop-badge-notifications')).not.toBeInTheDocument();
     expect(screen.queryByTestId('mobile-badge-notifications')).not.toBeInTheDocument();
+  });
+
+  it('disables prefetch on all dynamic nav items and preserves optimistic zero badge across route remounts', () => {
+    for (const item of [...PRIMARY_NAV_ITEMS, ...SECONDARY_NAV_ITEMS]) {
+      expect(item.prefetch).toBe(false);
+    }
+
+    recordOptimisticUnreadCount('notifications', 0, { userId: sampleUser.id });
+    recordOptimisticUnreadCount('messages', 0, { userId: sampleUser.id });
+
+    render(
+      <ThemeProvider>
+        <AppShell
+          user={sampleUser}
+          unreadMessagesCount={2}
+          unreadNotificationsCount={1}
+        >
+          <div>Post Detail</div>
+        </AppShell>
+      </ThemeProvider>,
+    );
+
+    expect(screen.queryByTestId('desktop-badge-notifications')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('desktop-badge-messages')).not.toBeInTheDocument();
   });
 });

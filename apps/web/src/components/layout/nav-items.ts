@@ -13,35 +13,36 @@ export interface ShellNavItem {
   label: string;
   href: string;
   /**
-   * Routes not yet implemented in P2-S2 disable Next.js prefetch to avoid
-   * spurious 404 prefetch console errors before Phase 3 / Phase 5 land.
+   * Keep `prefetch: false` for all authenticated dynamic routes so Next.js does
+   * not eagerly cache full RSC payloads in the Client Router Cache across
+   * real-time notification, messaging, friend request, and feed updates.
    */
   prefetch: boolean;
   badgeKey?: NavBadgeKey;
 }
 
 export const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
-  { id: 'feed', label: 'Feed', href: '/feed', prefetch: true },
-  { id: 'friends', label: 'Friends', href: '/friends', prefetch: true },
+  { id: 'feed', label: 'Feed', href: '/feed', prefetch: false },
+  { id: 'friends', label: 'Friends', href: '/friends', prefetch: false },
   {
     id: 'messages',
     label: 'Messages',
     href: '/messages',
-    prefetch: true,
+    prefetch: false,
     badgeKey: 'messages',
   },
   {
     id: 'notifications',
     label: 'Notifications',
     href: '/notifications',
-    prefetch: true,
+    prefetch: false,
     badgeKey: 'notifications',
   },
 ] as const;
 
 export const SECONDARY_NAV_ITEMS: readonly ShellNavItem[] = [
-  { id: 'search', label: 'Search & Discover', href: '/search', prefetch: true },
-  { id: 'settings', label: 'Settings', href: '/settings', prefetch: true },
+  { id: 'search', label: 'Search & Discover', href: '/search', prefetch: false },
+  { id: 'settings', label: 'Settings', href: '/settings', prefetch: false },
 ] as const;
 
 export function isNavItemActive(pathname: string | null | undefined, href: string): boolean {
