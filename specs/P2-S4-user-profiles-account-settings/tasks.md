@@ -1,0 +1,10 @@
+# Implementation Tasks: P2-S4 — User Profiles, Avatar Management & Hybrid Account Deletion
+
+- [x] Task 1: Add `session.createdAt` to `apps/web/src/lib/auth-guards.ts`, extract shared Redis session/profile cache helpers (`apps/web/src/lib/session-cache.ts`), and refactor `theme-route-handler.ts` to reuse it.
+- [x] Task 2: Implement safe public profile service (`apps/web/src/lib/profiles.ts` using `PUBLIC_USER_COLUMNS`, aggregate counts, and 60s Redis cache) and account settings domain service (`apps/web/src/lib/account-settings.ts` for cooldown math, profile updates, avatar replacement/removal, and password change).
+- [x] Task 3: Implement transactional Hybrid Delete + Anonymize account deletion service (`apps/web/src/lib/account-deletion.ts`) following `Database Architecture §4.2` (re-authentication verification, group admin handoff & empty group/DM cleanup, bottom-up leaf comment delete + parent anonymization, user cascade delete, post-commit Redis session purge, `rt:control:evict` & `rt:control:disconnect` Pub/Sub, and best-effort Cloudinary cleanup).
+- [x] Task 4: Implement injectable route handlers (`apps/web/src/lib/account-route-handlers.ts`) and Next.js App Router endpoints (`GET /api/users/[username]`, extended `GET /api/me`, `PATCH /api/me/profile`, `PATCH /api/me/avatar`, `POST /api/me/password`, `DELETE /api/me/account`).
+- [x] Task 5: Build responsive public/authenticated `/u/[username]` profile page (`profile-view.tsx`, `app/u/[username]/page.tsx`) and protected `/settings` page (`avatar-settings-card.tsx`, `profile-settings-card.tsx`, `password-settings-card.tsx`, `delete-account-card.tsx`, `app/settings/page.tsx`), plus `?deleted=1` sign-in notice and `/settings` nav prefetch update.
+- [x] Task 6: Add unit and component tests (`account-settings.test.ts`, `profile-settings-ui.test.tsx`).
+- [x] Task 7: Add live PostgreSQL + Redis integration tests (`profiles-account.integration.test.ts`) and multi-viewport Playwright E2E tests (`apps/web/e2e/profile-settings.spec.ts`).
+- [x] Task 8: Run `atool verify P2-S4 --json`, `pnpm web:test:integration`, and `pnpm test:e2e` and resolve any lint, typecheck, build, or test issues.

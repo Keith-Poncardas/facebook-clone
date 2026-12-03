@@ -1,0 +1,10 @@
+# Implementation Tasks: P3-S2 — Posts CRUD, Visibility Enforcement, Photo Grid & Post Details
+
+- [x] Task 1: Extend `@repo/shared` post schemas (`createOriginalPostSchema`, `profilePostsQuerySchema`) with unit tests and create neutral `apps/web/src/lib/post-types.ts` DTOs & helpers.
+- [x] Task 2: Implement the Posts domain service (`apps/web/src/lib/posts.ts`) covering visibility resolution (`PUBLIC`/`FRIENDS`/`ONLY_ME`), batched zero-N+1 hydration (`PUBLIC_USER_COLUMNS`), transactional CRUD with `syncPostMediaAttachments`, post-commit best-effort Cloudinary cleanup, Redis profile cache invalidation, and microsecond-safe cursor pagination.
+- [x] Task 3: Implement DI-friendly route handlers (`apps/web/src/lib/post-route-handlers.ts`) and Next.js App Router endpoints (`POST /api/posts`, `GET/PATCH/DELETE /api/posts/[id]`, `GET /api/users/[username]/posts`) with CSRF, session, ownership, and `postsCreate` rate-limit enforcement.
+- [x] Task 4: Build client upload helper (`apps/web/src/lib/upload-client.ts`) and core Post UI components (`PostPhotoGrid` with 1–4 layouts & accessible Lightbox, `PostComposer`, `EditPostDialog`, `DeletePostDialog`, and `PostCard`).
+- [x] Task 5: Integrate `ProfileTimeline` into `/u/[username]` (`profile-view.tsx`, `app/u/[username]/page.tsx`), replace `/feed` composer teaser with `FeedComposerPanel`, and build the SSR `/posts/[id]` detail page (`app/posts/[id]/page.tsx`, `PostDetailView`) with visibility guards and `noindex, nofollow` on non-public/missing posts.
+- [x] Task 6: Add unit tests for the Posts domain service, all 5 API route handlers, and React UI components (`posts.test.ts`, `post-route-handlers.test.ts`, `post-components.test.tsx`).
+- [x] Task 7: Add live PostgreSQL + Redis integration tests (`apps/web/src/__tests__/posts.integration.test.ts`) and Playwright desktop + mobile E2E tests (`apps/web/e2e/posts.spec.ts`) covering all visibility, ownership, cleanup, and responsive UI acceptance criteria.
+- [x] Task 8: Run full automated verification (`atool verify P3-S2 --json`, `pnpm web:test:integration`, and `pnpm test:e2e`) and resolve any issues.

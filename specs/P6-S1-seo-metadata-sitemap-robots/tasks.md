@@ -1,0 +1,8 @@
+# Implementation Tasks: P6-S1 — Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robots
+
+- [x] Task 1: Create `apps/web/src/lib/seo.ts` with site URL normalization (`resolveSiteUrl`, `buildCanonicalUrl`), image URL sanitization, description truncation, `NOINDEX_ROBOTS`/`INDEX_FOLLOW_ROBOTS` constants, `buildRootMetadata`, `buildHomeMetadata`, `buildProfileMetadata`, `buildPostMetadata`, and `buildRobotsConfig`
+- [x] Task 2: Wire root layout (`apps/web/src/app/layout.tsx`), homepage (`apps/web/src/app/page.tsx`), public profile (`apps/web/src/app/u/[username]/page.tsx`), post detail (`apps/web/src/app/posts/[id]/page.tsx`), and all private/auth pages (`/feed`, `/friends`, `/messages`, `/notifications`, `/search`, `/settings`, `/auth/sign-in`, `/auth/sign-up`) to the shared SEO builders and `NOINDEX_ROBOTS`
+- [x] Task 3: Audit and refine semantic HTML landmarks and heading hierarchy on public views (`PublicHeader`, `PostDetailView`, `ProfileTimeline`) without disrupting existing visual styling
+- [x] Task 4: Implement `apps/web/src/lib/sitemap.ts` (indexed PostgreSQL queries using `users_updated_at_idx` & partial `posts_public_updated_at_idx` with bounded caps and safe error degradation) and dynamic App Router routes `apps/web/src/app/robots.ts` and `apps/web/src/app/sitemap.ts`
+- [x] Task 5: Add comprehensive automated SEO & privacy-boundary tests: Vitest unit tests (`apps/web/src/__tests__/seo.test.ts`), live PostgreSQL integration test (`apps/web/src/__tests__/seo.integration.test.ts`), and Playwright E2E crawler test (`apps/web/e2e/seo.spec.ts`)
+- [x] Task 6: Run configured verification checks (`atool verify P6-S1 --json`), live DB integration test, and Playwright E2E suite (desktop + mobile), and resolve any issues

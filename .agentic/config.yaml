@@ -1,0 +1,27 @@
+# Agentic Tooling (atool) project configuration
+# Edit safely — preserved across 'atool upgrade'. Run 'atool sync' after changing agents.
+
+project:
+  name: facebook-clone
+  description: ''
+agents:
+  enabled:
+  - antigravity
+workflow:
+  database:
+    enabled: true
+    paradigm: auto
+  design:
+    enabled: false
+    preferred_skill: ''
+    framework: auto
+  roadmap:
+    allow_parallel_specs: false
+  git:
+    branch_per_spec: true
+    branch_prefix: feature/
+commands:
+  test: 'pnpm test'
+  lint: 'pnpm lint'
+  typecheck: 'pnpm typecheck'
+  build: 'pnpm build'
