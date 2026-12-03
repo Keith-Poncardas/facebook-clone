@@ -1,8 +1,8 @@
 ---
 artifact: project-context
 status: approved
-version: 5
-updated_at: '2026-12-01T15:02:37Z'
+version: 6
+updated_at: '2026-12-03T17:46:52Z'
 ---
 
 # Project Context
@@ -97,7 +97,7 @@ The platform emphasizes security by design, purpose-built mobile-first and deskt
   - Persistent conversation history stored in PostgreSQL with cursor pagination.
   - Includes per-conversation & navigation **unread message badges**.
   - Message editing and message deletion are out of scope for v1.
-- **Strict Scope Constraint:** **Text-only messaging** in v1. No image, video, document, or file attachments in conversations.
+- **Strict Scope Constraint:** **Text-only messaging** for user-composed messages — no image, video, document, or file attachments in conversations. The sole structured reference permitted on a `DIRECT` message is an optional **story reply snapshot reference** (`story_id` + `has_story_snapshot = true`) created automatically when replying to a Story (see Section 4.13).
 
 ### 4.8 Notifications (Real-Time In-App)
 - **Full Social Trigger Set:**
@@ -109,8 +109,10 @@ The platform emphasizes security by design, purpose-built mobile-first and deskt
   6. Someone sends you a friend request (`FRIEND_REQUEST`)
   7. Someone accepts your friend request (`FRIEND_ACCEPT`)
   8. Someone follows you (`NEW_FOLLOWER`)
-- Self-triggered notifications are suppressed. New chat messages use the dedicated Messaging unread badge rather than the Notifications bell.
-- **Deduplication / Anti-Spam:** Toggleable notifications (`POST_LIKE`, `COMMENT_LIKE`, `NEW_FOLLOWER`, `FRIEND_REQUEST`) are deduplicated by `(recipientId, actorId, type, targetId)` so repeated toggle actions do not spam duplicate notifications.
+  9. Someone heart-reacts to your story (`STORY_HEART`) — redirects to `/stories/[storyId]`
+  10. Someone replies to your story (`STORY_REPLY`) — redirects to `/messages?c=[conversationId]`
+- Self-triggered notifications are suppressed. Standard chat messages use the dedicated Messaging unread badge rather than the Notifications bell, whereas **story replies** create both the 1-on-1 DM message (with subtle story snapshot) and a retry-safe `STORY_REPLY` bell notification.
+- **Deduplication / Anti-Spam:** Toggleable notifications (`POST_LIKE`, `COMMENT_LIKE`, `NEW_FOLLOWER`, `FRIEND_REQUEST`, `STORY_HEART`) are deduplicated by `(recipientId, actorId, type, targetId)` so repeated toggle actions do not spam duplicate notifications; `STORY_REPLY` avoids duplicate notifications on repeated requests/retries.
 - Persisted in PostgreSQL via `apps/web` and pushed in real time via Redis Pub/Sub → `apps/realtime` when the recipient is online, with unread count badge, read/unread state tracking, mark-as-read, and mark-all-as-read.
 
 ### 4.9 Account Management & Data Retention
@@ -118,20 +120,21 @@ The platform emphasizes security by design, purpose-built mobile-first and deskt
 - **Account Deletion Policy (Hybrid Delete + Anonymize, Immediate):**
   - Requires explicit re-authentication (password verification or fresh Google OAuth confirmation) plus confirmation prompt.
   - Immediately invalidates all active Better Auth sessions and publishes a force-disconnect event via Redis to terminate active Socket.IO connections for that user.
-  - **Hard-Deleted:** User account credentials & OAuth links, personal profile fields (email, bio, avatar), all authored posts & post images, all Cloudinary assets (profile picture + all post images), likes, friendships, friend requests, follows, notifications, and leaf comments (comments with no replies).
+  - **Hard-Deleted:** User account credentials & OAuth links, personal profile fields (email, bio, avatar), all authored posts & post images, all authored stories (`stories`, `story_reactions`, `story_views`), all Cloudinary assets (profile picture + post images + story images), likes, friendships, friend requests, follows, notifications, and leaf comments (comments with no replies).
   - **Anonymized (to preserve other users' conversations & threads):**
-    - Sent chat messages retain their message text with `senderId = NULL` and render as `"Deleted User"`.
+    - Sent chat messages retain their message text with `senderId = NULL` and render as `"Deleted User"`; any chat message whose referenced story was hard-deleted renders `"Story unavailable"` (`storyId = NULL`, `hasStorySnapshot = true`).
     - Parent comments that still have active replies from other users are anonymized to `"[Comment deleted]"` (`authorId = NULL`, body cleared).
     - User is removed from all group chat memberships (auto-transferring admin if they were the sole admin).
 
-### 4.10 Image Uploads (Cloudinary Only, Two Surfaces)
-- Strictly limited to **two areas only**:
+### 4.10 Image Uploads (Cloudinary Only, Three Surfaces)
+- Strictly limited to **three areas only**:
   1. **Post images:** Up to **4 images per post**; allowed formats JPEG, PNG, WebP, GIF; max **4 MB** per image.
   2. **User profile pictures:** Single avatar image; allowed formats JPEG, PNG, WebP (no GIF); max **2 MB**.
+  3. **Story images (`STORY_IMAGE`):** Single image-only upload per Image Story (no captions or text overlays); allowed formats JPEG, PNG, WebP (no GIF); max **4 MB** per image.
 - **Vercel-Compatible Single-File Upload Flow & Asset Ownership:**
   - Images are uploaded **one file per request** to a dedicated authenticated Next.js `/api/uploads` endpoint (keeping every request safely below Vercel's 4.5 MB serverless body limit).
-  - Uploaded assets are recorded in a `media_assets` table with `ownerId` and nullable `attachedPostId`. Post create/edit endpoints verify that every referenced asset belongs to the authenticated user and is not already attached to another post (preventing cross-user asset hijacking).
-  - Cloudinary asset deletions during post edits/deletes, avatar updates, and account deletion run best-effort after DB commit with structured error logging so transient CDN errors never block user data cleanup.
+  - Uploaded assets are recorded in a `media_assets` table with `ownerId` and nullable `attachedPostId` / `attachedStoryId`. Post create/edit and story create endpoints verify that every referenced asset belongs to the authenticated user and is not already attached elsewhere (preventing cross-user asset hijacking).
+  - Cloudinary asset deletions during post edits/deletes, early story deletion, avatar updates, and account deletion run best-effort after DB commit with structured error logging so transient CDN errors never block user data cleanup.
 - All uploads are validated **server-side** before touching Cloudinary: strict MIME type check, magic-byte file signature inspection, file size enforcement, and sanitization/re-encoding via Cloudinary transformations. Cloudinary API secrets are never exposed to the client.
 
 ### 4.11 Theme Support, Responsive Design & Visual Direction
@@ -143,6 +146,28 @@ The platform emphasizes security by design, purpose-built mobile-first and deskt
 - Server-rendered public profile pages (`/u/[username]`) and `PUBLIC` post detail pages (`/posts/[id]`) with dynamic `<title>`, meta descriptions, Open Graph metadata, semantic HTML, and canonical URLs.
 - Dynamic `robots.txt` (blocking `/feed`, `/messages`, `/notifications`, `/settings`, `/api`, `/auth`) and dynamic `sitemap.xml` (indexing public profiles and `PUBLIC` posts only).
 - Authenticated-only routes and non-public content emit `noindex, nofollow` and enforce server-side auth guards so private data is never exposed to crawlers.
+
+### 4.13 Stories (My Day)
+- **Visual Reference:** Follows the developer-supplied Facebook Stories layout archived at `docs/design/references/stories-my-day-reference.jpg`, adapted to SocialBook's Tailwind CSS v4 + `shadcn/ui` Light/Dark design system.
+- **Visibility & Auth Boundary:**
+  - Strictly authenticated users only; all story routes (including `/stories/[id]`) emit `noindex, nofollow` and are never indexed in `sitemap.xml`.
+  - Exactly two visibility levels enforced server-side across all APIs, viewers, and avatar rings:
+    - **`PUBLIC`:** Visible to all authenticated users (friends and non-friends).
+    - **`PRIVATE`:** Strictly author-only; inaccessible to all other users including accepted friends (`403 Forbidden` / excluded from feeds and avatar rings).
+- **Creation, Content Types, Limits & Lifecycle:**
+  - **Image Stories (`IMAGE`):** Image-only uploads via `POST /api/uploads` (`purpose: 'STORY_IMAGE'`, `<= 4 MB`, JPEG/PNG/WebP only, no GIF); zero captions or text overlays permitted.
+  - **Text Stories (`TEXT`):** Text-only up to **280 characters** with exactly **3 curated high-contrast gradient presets** (`OCEAN_BLUE`, `SUNSET_CORAL`, `MIDNIGHT_SLATE`) readable in Light and Dark modes.
+  - **Active Cap & Concurrency Safety:** Maximum **3 active non-expired stories** per user at a time, enforced transactionally (`SELECT ... FROM users WHERE id = :authorId FOR UPDATE`) before inserting.
+  - **24-Hour Expiration & Early Deletion:** Every story expires automatically at `created_at + 24 hours` (`expires_at`). All active story feeds, viewer queries, and avatar indicators strictly filter `expires_at > now()` even if no cleanup job has run. Expired rows remain in PostgreSQL so linked chat snapshots deterministically display `"Story expired"` vs `"Story unavailable"`. Authors may manually delete active stories early (freeing a slot and triggering best-effort Cloudinary cleanup); published stories are otherwise immutable.
+- **Newsfeed Story Tray & Slideshow Viewer:**
+  - Placed directly below the Newsfeed post composer (`Create story` card → `Your story` card when active → unseen user groups newest-first → seen user groups newest-first), scoped to the viewer's own stories + accepted friends + followed users' accessible `PUBLIC` stories.
+  - Multiple active stories from the same user group into a single card and play sequentially in a responsive desktop/mobile full-screen Slideshow Viewer (**5 seconds** per story, top segmented progress bars, auto-advance, pause/resume, prev/next story & user navigation, author avatar/name, viewer list/count for authors, and `/stories/[id]` deep-link route).
+- **Per-Story Heart Reactions, Chat Replies & Notifications:**
+  - Non-authors can toggle a single **Heart** reaction per story (`story_reactions` composite PK prevents duplicates), triggering a deduplicated `STORY_HEART` notification over `rt:events:notification` linking to `/stories/[storyId]`.
+  - Non-authors can **reply** directly to a story; replies automatically send into (or auto-create) the existing 1-on-1 `DIRECT` conversation (`direct_pair_key`) with `story_id` + `has_story_snapshot = true`, deliver via `rt:events:message` with a subtle clickable Story Snapshot inside Messenger (falling back to `"Story expired"` or `"Story unavailable"` when no longer accessible), and trigger a retry-safe `STORY_REPLY` notification over `rt:events:notification` linking to `/messages?c=[conversationId]`.
+- **Application-Wide Visibility-Aware Story Rings:**
+  - Reusable Story Ring treatment integrated into `Avatar` across Story Tray, Messenger conversation list & chat header, User Profiles, Newsfeed/Posts/Comments, and Search/Discover using batched queries (zero N+1).
+  - Shows a **blue/primary ring** when the target user has `>= 1` accessible active **unseen** story, a subtle muted/gray ring when all accessible active stories have been viewed (`story_views`), and no ring when none are accessible or the viewer is unauthenticated.
 
 ## 5. Technology Stack & Architectural Constraints
 Use the latest stable versions available at implementation time:

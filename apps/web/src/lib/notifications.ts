@@ -98,6 +98,8 @@ export function buildNotificationDedupKey(input: {
   type: NotificationType;
   postId?: string | null;
   commentId?: string | null;
+  storyId?: string | null;
+  messageId?: string | null;
 }): string | null {
   switch (input.type) {
     case 'POST_LIKE':
@@ -108,6 +110,10 @@ export function buildNotificationDedupKey(input: {
       return 'NEW_FOLLOWER';
     case 'FRIEND_REQUEST':
       return 'FRIEND_REQUEST';
+    case 'STORY_HEART':
+      return input.storyId ? `STORY_HEART:${normalizeId(input.storyId)}` : null;
+    case 'STORY_REPLY':
+      return input.messageId ? `STORY_REPLY:${normalizeId(input.messageId)}` : null;
     case 'POST_COMMENT':
     case 'COMMENT_REPLY':
     case 'POST_SHARE':

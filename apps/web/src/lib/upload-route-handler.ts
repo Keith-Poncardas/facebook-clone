@@ -74,6 +74,7 @@ async function defaultInsertMediaAsset(
       ownerId: input.ownerId,
       purpose: input.purpose,
       attachedPostId: null,
+      attachedStoryId: null,
       displayOrder: null,
       cloudinaryPublicId: input.cloudinaryPublicId,
       secureUrl: input.secureUrl,

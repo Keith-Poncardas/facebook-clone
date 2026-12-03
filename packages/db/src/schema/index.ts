@@ -6,6 +6,7 @@ import { notifications } from './notifications.js';
 import { mediaAssets, postLikes, posts } from './posts.js';
 import * as relationsSchema from './relations.js';
 import { follows, friendships } from './social.js';
+import { stories, storyReactions, storyViews } from './stories.js';
 
 export * from './auth.js';
 export * from './comments.js';
@@ -15,6 +16,7 @@ export * from './notifications.js';
 export * from './posts.js';
 export * from './relations.js';
 export * from './social.js';
+export * from './stories.js';
 
 /**
  * Pure Drizzle schema map (tables, enums, and relations only) passed to drizzle().
@@ -28,6 +30,9 @@ export const schema = {
   mediaAssets,
   posts,
   postLikes,
+  stories,
+  storyReactions,
+  storyViews,
   comments,
   commentLikes,
   friendships,
@@ -54,6 +59,12 @@ export type NewMediaAsset = typeof mediaAssets.$inferInsert;
 export type Post = typeof posts.$inferSelect;
 export type NewPost = typeof posts.$inferInsert;
 export type PostLike = typeof postLikes.$inferSelect;
+export type Story = typeof stories.$inferSelect;
+export type NewStory = typeof stories.$inferInsert;
+export type StoryReaction = typeof storyReactions.$inferSelect;
+export type NewStoryReaction = typeof storyReactions.$inferInsert;
+export type StoryView = typeof storyViews.$inferSelect;
+export type NewStoryView = typeof storyViews.$inferInsert;
 export type Comment = typeof comments.$inferSelect;
 export type NewComment = typeof comments.$inferInsert;
 export type CommentLike = typeof commentLikes.$inferSelect;

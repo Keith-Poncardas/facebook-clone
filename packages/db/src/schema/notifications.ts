@@ -13,7 +13,9 @@ import { generateUuidV7 } from '../uuid.js';
 import { users } from './auth.js';
 import { comments } from './comments.js';
 import { notificationTypeEnum } from './enums.js';
+import { conversations } from './messaging.js';
 import { posts } from './posts.js';
+import { stories } from './stories.js';
 
 export const notifications = pgTable(
   'notifications',
@@ -28,6 +30,10 @@ export const notifications = pgTable(
     type: notificationTypeEnum('type').notNull(),
     postId: uuid('post_id').references(() => posts.id, { onDelete: 'cascade' }),
     commentId: uuid('comment_id').references(() => comments.id, { onDelete: 'cascade' }),
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, {
+      onDelete: 'cascade',
+    }),
     dedupKey: varchar('dedup_key', { length: 160 }),
     isRead: boolean('is_read').notNull().default(false),
     readAt: timestamp('read_at', { withTimezone: true }),

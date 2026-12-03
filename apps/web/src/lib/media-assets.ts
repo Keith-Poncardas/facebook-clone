@@ -9,6 +9,11 @@ export interface VerifyOwnedAvatarAssetInput {
   ownerId: string;
 }
 
+export interface VerifyOwnedStoryAssetInput {
+  assetId: string;
+  ownerId: string;
+}
+
 export interface VerifyOwnedPostAssetsInput {
   assetIds: readonly string[];
   ownerId: string;
@@ -54,6 +59,43 @@ export async function verifyOwnedAvatarAsset(
 
   if (asset.purpose !== 'AVATAR') {
     throw AppError.badRequest('Selected media asset is not a profile avatar.');
+  }
+
+  return asset;
+}
+
+/**
+ * Verifies that an uploaded story image exists, belongs to `ownerId`, has `purpose = 'STORY_IMAGE'`,
+ * and is not already attached to any story or post.
+ */
+export async function verifyOwnedStoryAsset(
+  db: Pick<Database, 'select'>,
+  input: VerifyOwnedStoryAssetInput,
+): Promise<MediaAssetRow> {
+  if (!uuidSchema.safeParse(input.assetId).success) {
+    throw AppError.badRequest('Invalid media asset ID.');
+  }
+
+  const [asset] = await db
+    .select()
+    .from(mediaAssets)
+    .where(eq(mediaAssets.id, input.assetId))
+    .limit(1);
+
+  if (!asset) {
+    throw AppError.notFound('Media asset not found.');
+  }
+
+  if (asset.ownerId !== input.ownerId) {
+    throw AppError.forbidden('You do not have permission to use this media asset.');
+  }
+
+  if (asset.purpose !== 'STORY_IMAGE') {
+    throw AppError.badRequest('Only STORY_IMAGE assets can be attached to image stories.');
+  }
+
+  if (asset.attachedStoryId !== null || asset.attachedPostId !== null) {
+    throw AppError.conflict('This media asset is already attached.');
   }
 
   return asset;
@@ -110,6 +152,10 @@ export async function verifyOwnedPostAssets(
 
     if (asset.purpose !== 'POST_IMAGE') {
       throw AppError.badRequest('Only POST_IMAGE assets can be attached to posts.');
+    }
+
+    if (asset.attachedStoryId !== null) {
+      throw AppError.conflict('One or more media assets are already attached to a story.');
     }
 
     if (asset.attachedPostId !== null && asset.attachedPostId !== input.existingPostId) {

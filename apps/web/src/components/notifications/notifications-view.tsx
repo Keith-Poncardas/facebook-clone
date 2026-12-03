@@ -57,6 +57,7 @@ function NotificationTypeBadge({ type }: { type: NotificationType }) {
   switch (type) {
     case 'POST_LIKE':
     case 'COMMENT_LIKE':
+    case 'STORY_HEART':
       return (
         <span
           aria-hidden="true"
@@ -67,6 +68,7 @@ function NotificationTypeBadge({ type }: { type: NotificationType }) {
       );
     case 'POST_COMMENT':
     case 'COMMENT_REPLY':
+    case 'STORY_REPLY':
       return (
         <span
           aria-hidden="true"

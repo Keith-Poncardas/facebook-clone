@@ -77,6 +77,8 @@ export function buildNotificationHref(input: {
   actorUsername: string;
   postId: string | null;
   commentId: string | null;
+  storyId?: string | null;
+  conversationId?: string | null;
 }): string {
   const encodedUsername = encodeURIComponent(input.actorUsername);
 
@@ -103,6 +105,16 @@ export function buildNotificationHref(input: {
     case 'FRIEND_ACCEPT':
     case 'NEW_FOLLOWER':
       return `/u/${encodedUsername}`;
+
+    case 'STORY_HEART':
+      return input.storyId
+        ? `/stories/${encodeURIComponent(input.storyId)}`
+        : `/u/${encodedUsername}`;
+
+    case 'STORY_REPLY':
+      return input.conversationId
+        ? `/messages?c=${encodeURIComponent(input.conversationId)}`
+        : '/messages';
   }
 }
 
@@ -124,6 +136,10 @@ export function formatNotificationActionText(type: NotificationType): string {
       return 'accepted your friend request';
     case 'NEW_FOLLOWER':
       return 'started following you';
+    case 'STORY_HEART':
+      return 'loved your story';
+    case 'STORY_REPLY':
+      return 'replied to your story';
   }
 }
 

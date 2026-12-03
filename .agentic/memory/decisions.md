@@ -43,3 +43,9 @@ Standardize Socket.IO authentication on 60s signed tokens minted by apps/web /ap
 - **Date:** 2026-12-01
 
 Approved 15-table PostgreSQL schema (UUIDv7 PKs) paired with Redis for ephemeral Pub/Sub, presence, rate limiting, and short-TTL caches. Key choices: unified media_assets table enforcing 4-image post cap via partial unique (attached_post_id, display_order); denormalized root_comment_id + depth (1..3) on comments for O(1) subtree replies_disabled checks without recursive CTEs; posts.is_share + nullable shared_post_id for graceful Post unavailable fallbacks; canonical user_low_id < user_high_id on friendships and direct_pair_key on conversations; partial unique dedup_key on notifications; last_read_at watermark on conversation_participants.
+
+## ADR-009: Stories (My Day) Data Model, Visibility, Chat Snapshots & Story Rings
+
+- **Date:** 2026-12-03
+
+Extend SocialBook with 24-hour ephemeral Stories (IMAGE via STORY_IMAGE <=4MB JPEG/PNG/WebP with zero captions/overlays; TEXT <=280 chars with 3 gradient presets OCEAN_BLUE/SUNSET_CORAL/MIDNIGHT_SLATE), max 3 active stories per user enforced transactionally with FOR UPDATE on users, two strict backend-enforced visibilities (PUBLIC for all authenticated users; PRIVATE author-only excluding even friends), story_views tracking for viewer lists and seen/unseen Avatar ring states, per-story Heart reactions (STORY_HEART), and story replies reusing existing 1-on-1 DIRECT conversations via messages.story_id + has_story_snapshot (preserving expired rows in PostgreSQL for deterministic Story expired vs Story unavailable fallbacks) plus STORY_REPLY notifications over existing Redis Pub/Sub channels.

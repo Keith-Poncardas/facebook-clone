@@ -101,6 +101,12 @@ export const RATE_LIMIT_POLICIES = {
     windowSeconds: 10 * 60,
     failureMode: 'open',
   },
+  storiesCreate: {
+    scope: 'stories:create',
+    limit: 15,
+    windowSeconds: 10 * 60,
+    failureMode: 'open',
+  },
   postLikesToggle: {
     scope: 'posts:likes',
     limit: 120,

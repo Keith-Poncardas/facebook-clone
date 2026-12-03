@@ -22,13 +22,19 @@ import {
   postVisibilityEnum,
   PUBLIC_USER_COLUMNS,
   sessions,
+  stories,
+  storyBackgroundEnum,
+  storyReactions,
+  storyTypeEnum,
+  storyViews,
+  storyVisibilityEnum,
   themePreferenceEnum,
   users,
   verifications,
 } from '../index.js';
 
 describe('@repo/db schema exports', () => {
-  it('exports all 15 canonical PostgreSQL tables matching docs/database/architecture.md', () => {
+  it('exports all 18 canonical PostgreSQL tables matching docs/database/architecture.md', () => {
     const tableNames = [
       users,
       sessions,
@@ -37,6 +43,9 @@ describe('@repo/db schema exports', () => {
       mediaAssets,
       posts,
       postLikes,
+      stories,
+      storyReactions,
+      storyViews,
       comments,
       commentLikes,
       friendships,
@@ -55,6 +64,9 @@ describe('@repo/db schema exports', () => {
       'media_assets',
       'posts',
       'post_likes',
+      'stories',
+      'story_reactions',
+      'story_views',
       'comments',
       'comment_likes',
       'friendships',
@@ -67,10 +79,17 @@ describe('@repo/db schema exports', () => {
     expect(DB_PACKAGE_READY).toBe(true);
   });
 
-  it('exports all 7 PostgreSQL enums with exact allowed values', () => {
+  it('exports all 10 PostgreSQL enums with exact allowed values', () => {
     expect(themePreferenceEnum.enumValues).toEqual(['system', 'light', 'dark']);
-    expect(mediaPurposeEnum.enumValues).toEqual(['POST_IMAGE', 'AVATAR']);
+    expect(mediaPurposeEnum.enumValues).toEqual(['POST_IMAGE', 'AVATAR', 'STORY_IMAGE']);
     expect(postVisibilityEnum.enumValues).toEqual(['PUBLIC', 'FRIENDS', 'ONLY_ME']);
+    expect(storyTypeEnum.enumValues).toEqual(['IMAGE', 'TEXT']);
+    expect(storyVisibilityEnum.enumValues).toEqual(['PUBLIC', 'PRIVATE']);
+    expect(storyBackgroundEnum.enumValues).toEqual([
+      'OCEAN_BLUE',
+      'SUNSET_CORAL',
+      'MIDNIGHT_SLATE',
+    ]);
     expect(friendshipStatusEnum.enumValues).toEqual(['PENDING', 'ACCEPTED']);
     expect(conversationTypeEnum.enumValues).toEqual(['DIRECT', 'GROUP']);
     expect(participantRoleEnum.enumValues).toEqual(['MEMBER', 'ADMIN']);
@@ -83,6 +102,8 @@ describe('@repo/db schema exports', () => {
       'FRIEND_REQUEST',
       'FRIEND_ACCEPT',
       'NEW_FOLLOWER',
+      'STORY_HEART',
+      'STORY_REPLY',
     ]);
   });
 
