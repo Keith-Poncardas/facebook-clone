@@ -7,11 +7,26 @@ import {
   UNREAD_NOTIFICATIONS_EVENT,
   type UnreadNotificationsUpdatedDetail,
 } from '@/lib/notification-types';
+import {
+  recordRealtimeUnreadArrival,
+  resetUnreadBadgeStore,
+} from '@/lib/unread-badge-store';
+
+const mockPush = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: mockPush,
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
 
 let capturedNotificationListener: ((payload: RealtimeNotificationEvent) => void) | null = null;
 
 vi.mock('@/components/realtime/realtime-provider', () => ({
   useRealtime: () => ({
+    status: 'connected',
     onNotificationNew: (listener: (payload: RealtimeNotificationEvent) => void) => {
       capturedNotificationListener = listener;
       return () => {
@@ -66,6 +81,7 @@ describe('NotificationsView', () => {
 
   beforeEach(() => {
     capturedNotificationListener = null;
+    resetUnreadBadgeStore();
     vi.clearAllMocks();
   });
 
@@ -227,6 +243,65 @@ describe('NotificationsView', () => {
     fireEvent.click(screen.getByTestId('notifications-tab-unread'));
     await waitFor(() => {
       expect(screen.getByTestId('notifications-empty-state')).toHaveTextContent('All caught up!');
+    });
+  });
+
+  it('marks unread notification read with keepalive before navigating on primary click and reconciles fresh items after realtime arrival', async () => {
+    recordRealtimeUnreadArrival('notifications', { count: 1 });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [NOTIF_1],
+            nextCursor: null,
+            unreadCount: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: NOTIF_1.id,
+            isRead: true,
+            readAt: '2026-12-03T01:45:00.000Z',
+            unreadCount: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    global.fetch = fetchMock;
+
+    render(
+      <NotificationsView
+        initialItems={[]}
+        initialNextCursor={null}
+        initialUnreadCount={0}
+      />,
+    );
+
+    // Automatically reconciled fresh notification from server without manual reload
+    await waitFor(() => {
+      expect(screen.getByText('Bob Builder')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/notifications?filter=all'),
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+
+    // Clicking unread notification awaits PATCH /read (with keepalive) then navigates via router.push
+    fireEvent.click(screen.getByRole('link', { name: /Bob Builder/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/notifications/${NOTIF_1.id}/read`,
+        expect.objectContaining({ method: 'PATCH', keepalive: true }),
+      );
+    });
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith(NOTIF_1.href);
     });
   });
 });

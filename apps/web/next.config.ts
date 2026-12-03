@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@repo/shared', '@repo/db'],
   serverExternalPackages: ['ioredis', 'pg'],
+  experimental: {
+    // Always fetch fresh RSC payloads for dynamic authenticated pages on client navigation.
+    staleTimes: {
+      dynamic: 0,
+    },
+  },
   images: {
     remotePatterns: [
       {

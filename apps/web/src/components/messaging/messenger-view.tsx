@@ -4,6 +4,7 @@ import * as React from 'react';
 import {
   type PresenceStatus,
   type RealtimeMessagePayload,
+  type RealtimeMessageUnreadEvent,
 } from '@repo/shared';
 import { MessageCircle } from 'lucide-react';
 import { useRealtime } from '@/components/realtime/realtime-provider';
@@ -23,6 +24,12 @@ import {
   playIncomingMessageSound,
   primeNotificationAudio,
 } from '@/lib/notification-sound';
+import {
+  consumeRecentRealtimeArrival,
+  recordAuthoritativeUnreadCount,
+  recordOptimisticUnreadCount,
+  recordRealtimeUnreadArrival,
+} from '@/lib/unread-badge-store';
 import { cn } from '@/lib/utils';
 import { ChatThread, type TypingParticipant } from './chat-thread';
 import { ConversationList } from './conversation-list';
@@ -89,6 +96,52 @@ function realtimePayloadToMessageDto(payload: RealtimeMessagePayload): MessageDt
   };
 }
 
+function unreadEventToMessageDto(event: RealtimeMessageUnreadEvent): MessageDto | null {
+  if (typeof event.body !== 'string') {
+    return null;
+  }
+  const hasSender = Boolean(event.senderId && event.senderName && event.senderUsername);
+  return {
+    id: event.messageId,
+    conversationId: event.conversationId,
+    senderId: event.senderId,
+    sender: hasSender
+      ? {
+          id: event.senderId!,
+          name: event.senderName!,
+          username: event.senderUsername!,
+          image: event.senderImage ?? null,
+        }
+      : null,
+    senderDisplayName:
+      event.senderId && event.senderName ? event.senderName : DELETED_USER_DISPLAY_NAME,
+    body: event.body,
+    createdAt: event.createdAt,
+  };
+}
+
+function hasUnreadLatestMessageForUser(
+  conv: ConversationSummaryDto | undefined,
+  currentUserId: string,
+): boolean {
+  if (!conv) {
+    return false;
+  }
+  if (conv.unreadCount > 0) {
+    return true;
+  }
+  if (!conv.lastMessage || conv.lastMessage.senderId === currentUserId) {
+    return false;
+  }
+  const myParticipant = conv.participants.find((p) => p.userId === currentUserId);
+  if (!myParticipant) {
+    return false;
+  }
+  const lastMsgMs = Date.parse(conv.lastMessage.createdAt);
+  const lastReadMs = Date.parse(myParticipant.lastReadAt);
+  return Number.isFinite(lastMsgMs) && Number.isFinite(lastReadMs) && lastMsgMs > lastReadMs;
+}
+
 function sortConversationsByLatest(
   list: readonly ConversationSummaryDto[],
 ): ConversationSummaryDto[] {
@@ -112,6 +165,7 @@ export function MessengerView({
   initialSelectedMessagesCursor = null,
 }: MessengerViewProps) {
   const {
+    status: realtimeStatus,
     isConnected,
     joinConversation,
     leaveConversation,
@@ -156,9 +210,12 @@ export function MessengerView({
       }
       : {},
   );
-  const [loadedMessagesMap, setLoadedMessagesMap] = React.useState<Record<string, boolean>>(() =>
+  const loadedMessagesRef = React.useRef<Record<string, boolean>>(
     initialSelectedConversationId ? { [initialSelectedConversationId]: true } : {},
   );
+  const initialSsrSelectedIdRef = React.useRef<string | null>(initialSelectedConversationId);
+  const pendingReadRef = React.useRef<Set<string>>(new Set());
+  const sawRealtimeDropRef = React.useRef<boolean>(false);
 
   const [loadingMessages, setLoadingMessages] = React.useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = React.useState(false);
@@ -216,6 +273,7 @@ export function MessengerView({
           {
             method: 'POST',
             credentials: 'same-origin',
+            keepalive: true,
           },
         );
         if (!response.ok) {
@@ -223,6 +281,9 @@ export function MessengerView({
         }
         const data = (await response.json()) as MarkConversationReadResultDto;
         totalUnreadRef.current = data.totalUnreadMessages;
+        recordAuthoritativeUnreadCount('messages', data.totalUnreadMessages, {
+          userId: currentUser.id,
+        });
         dispatchUnreadMessagesCount(data.totalUnreadMessages);
         setConversations((prev) =>
           prev.map((conv) =>
@@ -248,21 +309,172 @@ export function MessengerView({
     try {
       const response = await fetch('/api/conversations?limit=20', {
         credentials: 'same-origin',
+        cache: 'no-store',
       });
       if (!response.ok) {
         return;
       }
       const data = (await response.json()) as PaginatedConversationsDto;
-      setConversations(data.items);
+      const openConvId = activeConvIdRef.current;
+      const normalizedItems = openConvId
+        ? data.items.map((conv) =>
+            conv.id === openConvId ? { ...conv, unreadCount: 0 } : conv,
+          )
+        : data.items;
+      setConversations(normalizedItems);
       setInboxCursor(data.nextCursor);
       totalUnreadRef.current = data.totalUnreadMessages;
+      recordAuthoritativeUnreadCount('messages', data.totalUnreadMessages, {
+        userId: currentUser.id,
+      });
       dispatchUnreadMessagesCount(data.totalUnreadMessages);
     } catch {
       // ignore transient inbox refresh failures
     }
-  }, []);
+  }, [currentUser.id]);
 
-  // Join active Socket.IO room & load message history if not yet loaded
+  const fetchLatestMessagesForConversation = React.useCallback(
+    async (
+      convId: string,
+      options: { showSpinner?: boolean; isCancelled?: () => boolean } = {},
+    ) => {
+      if (options.showSpinner) {
+        setLoadingMessages(true);
+      }
+      try {
+        const response = await fetch(
+          `/api/conversations/${encodeURIComponent(convId)}/messages?limit=30`,
+          {
+            credentials: 'same-origin',
+            cache: 'no-store',
+          },
+        );
+        if (!response.ok || options.isCancelled?.()) {
+          return;
+        }
+        const data = (await response.json()) as PaginatedMessagesDto;
+        if (options.isCancelled?.()) {
+          return;
+        }
+        const ascending = toChronologicalAscending(data.items);
+        setMessagesByConv((prev) => ({
+          ...prev,
+          [convId]: mergeDeduplicatedMessages(prev[convId] ?? [], ascending),
+        }));
+        setMessageCursorByConv((prev) => ({
+          ...prev,
+          [convId]: data.nextCursor,
+        }));
+        loadedMessagesRef.current[convId] = true;
+
+        const newest = ascending[ascending.length - 1];
+        if (newest) {
+          setConversations((prev) =>
+            sortConversationsByLatest(
+              prev.map((conv) => {
+                if (conv.id !== convId) {
+                  return conv;
+                }
+                const existingMs = conv.lastMessageAt ? Date.parse(conv.lastMessageAt) : 0;
+                const newestMs = Date.parse(newest.createdAt);
+                const isNewer = !Number.isFinite(existingMs) || newestMs >= existingMs;
+                return {
+                  ...conv,
+                  ...(isNewer
+                    ? {
+                        lastMessage: {
+                          id: newest.id,
+                          senderId: newest.senderId,
+                          senderDisplayName: newest.senderDisplayName,
+                          body: newest.body,
+                          createdAt: newest.createdAt,
+                        },
+                        lastMessageAt: newest.createdAt,
+                      }
+                    : {}),
+                  unreadCount: activeConvIdRef.current === convId ? 0 : conv.unreadCount,
+                };
+              }),
+            ),
+          );
+
+          // If a newer message from another user arrived before opening/syncing, advance watermark.
+          if (activeConvIdRef.current === convId && newest.senderId !== currentUser.id) {
+            const existingConv = conversationsRef.current.find((c) => c.id === convId);
+            const myParticipant = existingConv?.participants.find(
+              (p) => p.userId === currentUser.id,
+            );
+            const myReadMs = myParticipant ? Date.parse(myParticipant.lastReadAt) : 0;
+            const newestMs = Date.parse(newest.createdAt);
+            if (!Number.isFinite(myReadMs) || newestMs > myReadMs) {
+              void markReadOnServer(convId);
+            }
+          }
+        }
+      } catch {
+        // ignore transient fetch errors
+      } finally {
+        if (options.showSpinner && !options.isCancelled?.()) {
+          setLoadingMessages(false);
+        }
+      }
+    },
+    [currentUser.id, markReadOnServer],
+  );
+
+  // Reconcile inbox & active thread if a live message arrived right before navigation,
+  // or when returning to the tab / restoring from browser bfcache.
+  React.useEffect(() => {
+    if (consumeRecentRealtimeArrival('messages', { userId: currentUser.id })) {
+      void refreshInbox();
+      if (activeConvIdRef.current) {
+        void fetchLatestMessagesForConversation(activeConvIdRef.current, { showSpinner: false });
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshInbox();
+        if (activeConvIdRef.current) {
+          void fetchLatestMessagesForConversation(activeConvIdRef.current, { showSpinner: false });
+        }
+      }
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void refreshInbox();
+        if (activeConvIdRef.current) {
+          void fetchLatestMessagesForConversation(activeConvIdRef.current, { showSpinner: false });
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [currentUser.id, fetchLatestMessagesForConversation, refreshInbox]);
+
+  // Reconcile after a Socket.IO drop/reconnect so missed messages appear immediately.
+  React.useEffect(() => {
+    if (realtimeStatus === 'reconnecting' || realtimeStatus === 'disconnected') {
+      sawRealtimeDropRef.current = true;
+      return;
+    }
+    if (realtimeStatus === 'connected' && sawRealtimeDropRef.current) {
+      sawRealtimeDropRef.current = false;
+      void refreshInbox();
+      if (activeConvIdRef.current) {
+        void fetchLatestMessagesForConversation(activeConvIdRef.current, { showSpinner: false });
+      }
+    }
+  }, [realtimeStatus, fetchLatestMessagesForConversation, refreshInbox]);
+
+  // Join active Socket.IO room, clear unread watermark, & load/refresh message history
   React.useEffect(() => {
     if (!activeConversationId) {
       return;
@@ -274,44 +486,31 @@ export function MessengerView({
     void joinConversation(convId);
 
     const existingConv = conversationsRef.current.find((c) => c.id === convId);
-    if (existingConv && existingConv.unreadCount > 0) {
+    const hadPendingOptimisticRead = pendingReadRef.current.delete(convId);
+    if (hadPendingOptimisticRead || hasUnreadLatestMessageForUser(existingConv, currentUser.id)) {
+      if (existingConv && existingConv.unreadCount > 0) {
+        const nextTotalUnread = Math.max(0, totalUnreadRef.current - existingConv.unreadCount);
+        totalUnreadRef.current = nextTotalUnread;
+        recordOptimisticUnreadCount('messages', nextTotalUnread, { userId: currentUser.id });
+        dispatchUnreadMessagesCount(nextTotalUnread);
+        setConversations((prev) =>
+          prev.map((conv) => (conv.id === convId ? { ...conv, unreadCount: 0 } : conv)),
+        );
+      }
       void markReadOnServer(convId);
     }
 
-    if (!loadedMessagesMap[convId]) {
-      void (async () => {
-        setLoadingMessages(true);
-        try {
-          const response = await fetch(
-            `/api/conversations/${encodeURIComponent(convId)}/messages?limit=30`,
-            { credentials: 'same-origin' },
-          );
-          if (!response.ok || cancelled) {
-            return;
-          }
-          const data = (await response.json()) as PaginatedMessagesDto;
-          if (!cancelled) {
-            setMessagesByConv((prev) => ({
-              ...prev,
-              [convId]: mergeDeduplicatedMessages(
-                prev[convId] ?? [],
-                toChronologicalAscending(data.items),
-              ),
-            }));
-            setMessageCursorByConv((prev) => ({
-              ...prev,
-              [convId]: data.nextCursor,
-            }));
-            setLoadedMessagesMap((prev) => ({ ...prev, [convId]: true }));
-          }
-        } catch {
-          // ignore transient fetch errors
-        } finally {
-          if (!cancelled) {
-            setLoadingMessages(false);
-          }
-        }
-      })();
+    // Skip duplicate fetch only on initial SSR hydration of the initially selected thread;
+    // every subsequent switch or re-open always fetches fresh messages (silently if already cached).
+    const isInitialSsrSelected = initialSsrSelectedIdRef.current === convId;
+    if (isInitialSsrSelected) {
+      initialSsrSelectedIdRef.current = null;
+    } else {
+      const showSpinner = !loadedMessagesRef.current[convId];
+      void fetchLatestMessagesForConversation(convId, {
+        showSpinner,
+        isCancelled: () => cancelled,
+      });
     }
 
     return () => {
@@ -328,11 +527,12 @@ export function MessengerView({
     };
   }, [
     activeConversationId,
+    currentUser.id,
     emitTypingStop,
+    fetchLatestMessagesForConversation,
     isConnected,
     joinConversation,
     leaveConversation,
-    loadedMessagesMap,
     markReadOnServer,
   ]);
 
@@ -474,7 +674,47 @@ export function MessengerView({
 
       playIncomingMessageSound(event.messageId);
 
+      const previewMessageDto = unreadEventToMessageDto(event);
+      const previewLastMessage = previewMessageDto
+        ? {
+            id: previewMessageDto.id,
+            senderId: previewMessageDto.senderId,
+            senderDisplayName: previewMessageDto.senderDisplayName,
+            body: previewMessageDto.body,
+            createdAt: previewMessageDto.createdAt,
+          }
+        : null;
+
+      // If this conversation is currently open, recover cleanly even if room join was still in flight.
       if (activeConvIdRef.current === event.conversationId) {
+        if (previewMessageDto) {
+          setMessagesByConv((prev) => ({
+            ...prev,
+            [event.conversationId]: mergeDeduplicatedMessages(prev[event.conversationId] ?? [], [
+              previewMessageDto,
+            ]),
+          }));
+          if (previewMessageDto.senderId) {
+            clearRemoteTyping(event.conversationId, previewMessageDto.senderId);
+          }
+          setConversations((prev) =>
+            sortConversationsByLatest(
+              prev.map((conv) =>
+                conv.id === event.conversationId
+                  ? {
+                      ...conv,
+                      lastMessage: previewLastMessage ?? conv.lastMessage,
+                      lastMessageAt: event.createdAt,
+                      unreadCount: 0,
+                    }
+                  : conv,
+              ),
+            ),
+          );
+        } else {
+          void fetchLatestMessagesForConversation(event.conversationId, { showSpinner: false });
+        }
+        void markReadOnServer(event.conversationId);
         return;
       }
 
@@ -485,7 +725,20 @@ export function MessengerView({
       }
 
       totalUnreadRef.current += 1;
+      recordRealtimeUnreadArrival('messages', {
+        userId: currentUser.id,
+        count: totalUnreadRef.current,
+      });
       dispatchUnreadMessagesCount(totalUnreadRef.current);
+
+      if (previewMessageDto && loadedMessagesRef.current[event.conversationId]) {
+        setMessagesByConv((prev) => ({
+          ...prev,
+          [event.conversationId]: mergeDeduplicatedMessages(prev[event.conversationId] ?? [], [
+            previewMessageDto,
+          ]),
+        }));
+      }
 
       setConversations((prev) => {
         const updated = prev.map((conv) =>
@@ -494,34 +747,55 @@ export function MessengerView({
               ...conv,
               unreadCount: conv.unreadCount + 1,
               lastMessageAt: event.createdAt,
+              ...(previewLastMessage ? { lastMessage: previewLastMessage } : {}),
             }
             : conv,
         );
         return sortConversationsByLatest(updated);
       });
+
+      // Backward-compatible fallback if realtime server did not include preview text yet.
+      if (!previewLastMessage) {
+        void refreshInbox();
+      }
     });
 
     const offConversationRead = onConversationRead((event) => {
+      const isSelfRead = event.userId === currentUser.id;
+      let clearedUnreadDelta = 0;
+
       setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === event.conversationId
-            ? {
-              ...conv,
-              participants: conv.participants.map((participant) => {
-                if (participant.userId !== event.userId) {
-                  return participant;
-                }
-                const currentMs = Date.parse(participant.lastReadAt);
-                const nextMs = Date.parse(event.lastReadAt);
-                if (Number.isFinite(currentMs) && Number.isFinite(nextMs) && nextMs < currentMs) {
-                  return participant;
-                }
-                return { ...participant, lastReadAt: event.lastReadAt };
-              }),
-            }
-            : conv,
-        ),
+        prev.map((conv) => {
+          if (conv.id !== event.conversationId) {
+            return conv;
+          }
+          if (isSelfRead && conv.unreadCount > 0) {
+            clearedUnreadDelta = conv.unreadCount;
+          }
+          return {
+            ...conv,
+            unreadCount: isSelfRead ? 0 : conv.unreadCount,
+            participants: conv.participants.map((participant) => {
+              if (participant.userId !== event.userId) {
+                return participant;
+              }
+              const currentMs = Date.parse(participant.lastReadAt);
+              const nextMs = Date.parse(event.lastReadAt);
+              if (Number.isFinite(currentMs) && Number.isFinite(nextMs) && nextMs < currentMs) {
+                return participant;
+              }
+              return { ...participant, lastReadAt: event.lastReadAt };
+            }),
+          };
+        }),
       );
+
+      if (isSelfRead && clearedUnreadDelta > 0) {
+        const nextTotal = Math.max(0, totalUnreadRef.current - clearedUnreadDelta);
+        totalUnreadRef.current = nextTotal;
+        recordAuthoritativeUnreadCount('messages', nextTotal, { userId: currentUser.id });
+        dispatchUnreadMessagesCount(nextTotal);
+      }
     });
 
     const offTyping = onTypingUpdate((event) => {
@@ -587,6 +861,7 @@ export function MessengerView({
     };
   }, [
     currentUser.id,
+    fetchLatestMessagesForConversation,
     markReadOnServer,
     onConversationEvicted,
     onConversationRead,
@@ -600,6 +875,23 @@ export function MessengerView({
     if (activeConversationId && evictedByConv[activeConversationId]) {
       setConversations((prev) => prev.filter((c) => c.id !== activeConversationId));
     }
+
+    const targetConv = conversationsRef.current.find((c) => c.id === conversationId);
+    if (targetConv && targetConv.unreadCount > 0) {
+      const nextTotalUnread = Math.max(0, totalUnreadRef.current - targetConv.unreadCount);
+      totalUnreadRef.current = nextTotalUnread;
+      recordOptimisticUnreadCount('messages', nextTotalUnread, { userId: currentUser.id });
+      dispatchUnreadMessagesCount(nextTotalUnread);
+      setConversations((prev) =>
+        prev.map((conv) => (conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv)),
+      );
+      if (activeConversationId === conversationId) {
+        void markReadOnServer(conversationId);
+      } else {
+        pendingReadRef.current.add(conversationId);
+      }
+    }
+
     setActiveConversationId(conversationId);
     setMobileShowThread(true);
     setSendError(null);
@@ -613,9 +905,14 @@ export function MessengerView({
   function handleBackMobile() {
     if (activeConversationId && evictedByConv[activeConversationId]) {
       setConversations((prev) => prev.filter((c) => c.id !== activeConversationId));
-      setActiveConversationId(null);
     }
+    setActiveConversationId(null);
     setMobileShowThread(false);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('c');
+      window.history.replaceState(null, '', url.toString());
+    }
   }
 
   function handleConversationCreatedOrSelected(conversation: ConversationSummaryDto) {
@@ -653,7 +950,7 @@ export function MessengerView({
     try {
       const response = await fetch(
         `/api/conversations?cursor=${encodeURIComponent(inboxCursor)}&limit=20`,
-        { credentials: 'same-origin' },
+        { credentials: 'same-origin', cache: 'no-store' },
       );
       if (!response.ok) {
         return;
@@ -683,7 +980,7 @@ export function MessengerView({
     try {
       const response = await fetch(
         `/api/conversations/${encodeURIComponent(convId)}/messages?cursor=${encodeURIComponent(cursor)}&limit=30`,
-        { credentials: 'same-origin' },
+        { credentials: 'same-origin', cache: 'no-store' },
       );
       if (!response.ok) {
         return;

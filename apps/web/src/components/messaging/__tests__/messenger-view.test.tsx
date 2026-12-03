@@ -13,6 +13,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ConversationSummaryDto, type MessageDto } from '@/lib/messaging-types';
 import * as notificationSound from '@/lib/notification-sound';
+import {
+  recordRealtimeUnreadArrival,
+  resetUnreadBadgeStore,
+} from '@/lib/unread-badge-store';
 import { MessengerView } from '../messenger-view';
 
 const USER_A = '019501a0-0000-7000-8000-000000000001';
@@ -191,6 +195,7 @@ describe('MessengerView', () => {
     listeners.presence.clear();
     listeners.evicted.clear();
     notificationSound.resetNotificationSoundHistory();
+    resetUnreadBadgeStore();
     vi.clearAllMocks();
 
     // jsdom does not implement scrollIntoView
@@ -383,5 +388,176 @@ describe('MessengerView', () => {
     fireEvent.click(backButton);
 
     expect(screen.getByTestId('conversation-list-pane')).toBeTruthy();
+  });
+
+  it('updates left sidebar preview immediately on message:unread, clears unread optimistically on click, and refetches latest messages on reopen', async () => {
+    const newGroupMsg: MessageDto = {
+      id: '019501a0-0000-7000-8000-000000000901',
+      conversationId: CONV_GROUP,
+      senderId: USER_B,
+      sender: {
+        id: USER_B,
+        name: 'Bob Builder',
+        username: 'bob_b',
+        image: null,
+      },
+      senderDisplayName: 'Bob Builder',
+      body: 'Fresh group message preview!',
+      createdAt: '2026-12-02T10:05:00.000Z',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(`/api/conversations/${CONV_GROUP}/read`)) {
+        return new Response(
+          JSON.stringify({
+            conversationId: CONV_GROUP,
+            lastReadAt: '2026-12-02T10:05:05.000Z',
+            totalUnreadMessages: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes(`/api/conversations/${CONV_GROUP}/messages`)) {
+        return new Response(
+          JSON.stringify({
+            items: [newGroupMsg],
+            nextCursor: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes(`/api/conversations/${CONV_DM}/messages`)) {
+        return new Response(
+          JSON.stringify({
+            items: INITIAL_MESSAGES,
+            nextCursor: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          items: [DM_CONVERSATION, GROUP_CONVERSATION],
+          nextCursor: null,
+          totalUnreadMessages: 0,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MessengerView
+        currentUser={{
+          id: USER_A,
+          name: 'Alice Admin',
+          username: 'alice_a',
+          image: null,
+        }}
+        initialConversations={[DM_CONVERSATION, GROUP_CONVERSATION]}
+        initialNextCursor={null}
+        initialTotalUnread={0}
+        initialSelectedConversationId={CONV_DM}
+        initialSelectedMessages={INITIAL_MESSAGES}
+        initialSelectedMessagesCursor={null}
+      />,
+    );
+
+    // 1. Incoming message:unread on non-active group convo updates left sidebar preview & unread badge immediately
+    act(() => {
+      for (const cb of listeners.messageUnread) {
+        cb({
+          conversationId: CONV_GROUP,
+          messageId: newGroupMsg.id,
+          senderId: USER_B,
+          senderName: 'Bob Builder',
+          senderUsername: 'bob_b',
+          senderImage: null,
+          body: newGroupMsg.body,
+          createdAt: newGroupMsg.createdAt,
+        });
+      }
+    });
+
+    const groupItem = screen.getByTestId(`conversation-item-${CONV_GROUP}`);
+    expect(within(groupItem).getByText(/Bob Builder: Fresh group message preview!/i)).toBeTruthy();
+    expect(screen.getByTestId(`conversation-unread-${CONV_GROUP}`)).toHaveTextContent('1');
+
+    // 2. Clicking group conversation clears left sidebar unread badge immediately and marks read with keepalive
+    fireEvent.click(groupItem);
+    expect(screen.queryByTestId(`conversation-unread-${CONV_GROUP}`)).toBeNull();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/conversations/${CONV_GROUP}/read`,
+        expect.objectContaining({ method: 'POST', keepalive: true }),
+      );
+    });
+    await waitFor(() => {
+      expect(within(screen.getByTestId('message-list')).getByText(newGroupMsg.body)).toBeTruthy();
+    });
+
+    // 3. Switching back to DM and then reopening Group still fetches latest messages (never stale)
+    fireEvent.click(screen.getByTestId(`conversation-item-${CONV_DM}`));
+    fireEvent.click(screen.getByTestId(`conversation-item-${CONV_GROUP}`));
+
+    await waitFor(() => {
+      const groupMsgFetches = fetchMock.mock.calls.filter(([url]) =>
+        String(url).includes(`/api/conversations/${CONV_GROUP}/messages`),
+      );
+      expect(groupMsgFetches.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it('reconciles inbox automatically on mount when a live message arrived right before navigation', async () => {
+    recordRealtimeUnreadArrival('messages', { userId: USER_A, count: 1 });
+
+    const updatedDm: ConversationSummaryDto = {
+      ...DM_CONVERSATION,
+      unreadCount: 1,
+      lastMessage: {
+        id: '019501a0-0000-7000-8000-000000000999',
+        senderId: USER_B,
+        senderDisplayName: 'Bob Builder',
+        body: 'Arrived right before opening chat!',
+        createdAt: '2026-12-02T11:00:00.000Z',
+      },
+      lastMessageAt: '2026-12-02T11:00:00.000Z',
+    };
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          items: [updatedDm],
+          nextCursor: null,
+          totalUnreadMessages: 1,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MessengerView
+        currentUser={{
+          id: USER_A,
+          name: 'Alice Admin',
+          username: 'alice_a',
+          image: null,
+        }}
+        initialConversations={[DM_CONVERSATION]}
+        initialNextCursor={null}
+        initialTotalUnread={0}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Arrived right before opening chat!')).toBeTruthy();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/conversations?limit=20',
+      expect.objectContaining({ cache: 'no-store' }),
+    );
   });
 });

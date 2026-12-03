@@ -64,6 +64,10 @@ export async function attachPubSubBridge(
             conversationId: payload.conversationId,
             messageId: payload.message.id,
             senderId: payload.message.senderId,
+            senderName: payload.message.senderName,
+            senderUsername: payload.message.senderUsername,
+            senderImage: payload.message.senderImage,
+            body: payload.message.body,
             createdAt: payload.message.createdAt,
           });
         }
@@ -72,14 +76,16 @@ export async function attachPubSubBridge(
     ),
   );
 
-  // 1b. rt:events:read -> conv:<id> (conversation:read) for live seen avatar indicators
+  // 1b. rt:events:read -> conv:<id> + user:<readerId> (conversation:read) for live seen avatars & multi-tab/sidebar read sync
   unsubscribers.push(
     await subscribeRealtimeEvent(
       subscriber,
       REDIS_CHANNELS.READ,
       (payload: RealtimeConversationReadEvent) => {
         const room = SOCKET_ROOMS.conversation(payload.conversationId);
-        io.to(room).emit(SOCKET_EVENTS.CONVERSATION_READ, payload);
+        io.to(room)
+          .to(SOCKET_ROOMS.user(payload.userId))
+          .emit(SOCKET_EVENTS.CONVERSATION_READ, payload);
       },
       logger,
     ),

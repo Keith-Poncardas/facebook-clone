@@ -59,6 +59,13 @@ import {
   UNREAD_NOTIFICATIONS_EVENT,
   type UnreadNotificationsUpdatedDetail,
 } from '@/lib/notification-types';
+import {
+  recordAuthoritativeUnreadCount,
+  recordRealtimeUnreadArrival,
+  resetUnreadBadgeStore,
+  resolveInitialUnreadBadgeCount,
+  setUnreadBadgeStoreUser,
+} from '@/lib/unread-badge-store';
 import { type DiscoverPersonItem } from '@/lib/search-types';
 import { cn } from '@/lib/utils';
 import {
@@ -143,30 +150,94 @@ function AppShellInner({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { onMessageUnread, onNotificationNew } = useRealtime();
+  const { status: realtimeStatus, onMessageUnread, onNotificationNew, onConversationRead } =
+    useRealtime();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const [headerSearchQuery, setHeaderSearchQuery] = React.useState('');
   const [mobileThreadOpen, setMobileThreadOpen] = React.useState(initialMobileThreadOpen);
   const [unreadBadgeState, setUnreadBadgeState] = React.useState<{ base: number; count: number }>(
-    () => ({
-      base: unreadMessagesCount,
-      count: unreadMessagesCount,
-    }),
+    () => {
+      const resolved = resolveInitialUnreadBadgeCount('messages', user.id, unreadMessagesCount);
+      return {
+        base: unreadMessagesCount,
+        count: resolved,
+      };
+    },
   );
   const [notifBadgeState, setNotifBadgeState] = React.useState<{ base: number; count: number }>(
-    () => ({
-      base: unreadNotificationsCount,
-      count: unreadNotificationsCount,
-    }),
+    () => {
+      const resolved = resolveInitialUnreadBadgeCount(
+        'notifications',
+        user.id,
+        unreadNotificationsCount,
+      );
+      return {
+        base: unreadNotificationsCount,
+        count: resolved,
+      };
+    },
   );
+  const sawRealtimeDropRef = React.useRef(false);
+
+  React.useEffect(() => {
+    setUnreadBadgeStoreUser(user.id);
+  }, [user.id]);
 
   const liveUnreadMessagesCount =
-    unreadBadgeState.base === unreadMessagesCount ? unreadBadgeState.count : unreadMessagesCount;
+    unreadBadgeState.base === unreadMessagesCount
+      ? unreadBadgeState.count
+      : resolveInitialUnreadBadgeCount('messages', user.id, unreadMessagesCount);
   const liveUnreadNotificationsCount =
     notifBadgeState.base === unreadNotificationsCount
       ? notifBadgeState.count
-      : unreadNotificationsCount;
+      : resolveInitialUnreadBadgeCount('notifications', user.id, unreadNotificationsCount);
+
+  const refreshLiveUnreadCounts = React.useCallback(async () => {
+    try {
+      const [notifRes, msgRes] = await Promise.all([
+        fetch('/api/notifications/unread-count', {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        }),
+        fetch('/api/conversations/unread-count', {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        }),
+      ]);
+
+      if (notifRes.ok) {
+        const notifData = (await notifRes.json().catch(() => null)) as {
+          unreadCount?: unknown;
+        } | null;
+        if (typeof notifData?.unreadCount === 'number' && Number.isFinite(notifData.unreadCount)) {
+          const nextNotif = Math.max(0, Math.floor(notifData.unreadCount));
+          recordAuthoritativeUnreadCount('notifications', nextNotif, { userId: user.id });
+          setNotifBadgeState({ base: unreadNotificationsCount, count: nextNotif });
+        }
+      }
+
+      if (msgRes.ok) {
+        const msgData = (await msgRes.json().catch(() => null)) as {
+          unreadMessagesCount?: unknown;
+        } | null;
+        if (
+          typeof msgData?.unreadMessagesCount === 'number' &&
+          Number.isFinite(msgData.unreadMessagesCount)
+        ) {
+          const nextMsg = Math.max(0, Math.floor(msgData.unreadMessagesCount));
+          recordAuthoritativeUnreadCount('messages', nextMsg, { userId: user.id });
+          setUnreadBadgeState({ base: unreadMessagesCount, count: nextMsg });
+        }
+      }
+    } catch {
+      // ignore transient network errors on background badge revalidation
+    }
+  }, [unreadMessagesCount, unreadNotificationsCount, user.id]);
 
   React.useEffect(() => {
     primeNotificationAudio();
@@ -178,12 +249,43 @@ function AppShellInner({
       playIncomingMessageSound(event.messageId);
       // When already on `/messages`, MessengerView owns exact unread badge syncing.
       if (pathname === '/messages' || pathname?.startsWith('/messages/')) {
+        recordRealtimeUnreadArrival('messages', { userId: user.id });
         return;
       }
       setUnreadBadgeState((prev) => {
         const current = prev.base === unreadMessagesCount ? prev.count : unreadMessagesCount;
-        return { base: unreadMessagesCount, count: current + 1 };
+        const nextCount = current + 1;
+        recordRealtimeUnreadArrival('messages', { userId: user.id, count: nextCount });
+        return { base: unreadMessagesCount, count: nextCount };
       });
+    });
+
+    const offConversationRead = onConversationRead((event) => {
+      if (event.userId !== user.id) {
+        return;
+      }
+      if (pathname === '/messages' || pathname?.startsWith('/messages/')) {
+        return;
+      }
+      // Sync message badge across tabs or after fast navigation away from `/messages`.
+      void fetch('/api/conversations/unread-count', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { unreadMessagesCount?: unknown } | null) => {
+          if (
+            typeof data?.unreadMessagesCount === 'number' &&
+            Number.isFinite(data.unreadMessagesCount)
+          ) {
+            const nextMsg = Math.max(0, Math.floor(data.unreadMessagesCount));
+            recordAuthoritativeUnreadCount('messages', nextMsg, { userId: user.id });
+            setUnreadBadgeState({ base: unreadMessagesCount, count: nextMsg });
+          }
+        })
+        .catch(() => undefined);
     });
 
     const offNotification = onNotificationNew((event) => {
@@ -195,6 +297,7 @@ function AppShellInner({
           typeof event.unreadCount === 'number' && Number.isFinite(event.unreadCount)
             ? Math.max(0, Math.floor(event.unreadCount))
             : current + 1;
+        recordRealtimeUnreadArrival('notifications', { userId: user.id, count: nextCount });
         return { base: unreadNotificationsCount, count: nextCount };
       });
     });
@@ -202,9 +305,11 @@ function AppShellInner({
     const handleUnreadSync = (event: Event) => {
       const custom = event as CustomEvent<UnreadMessagesUpdatedDetail>;
       if (typeof custom.detail?.count === 'number' && Number.isFinite(custom.detail.count)) {
+        const nextCount = Math.max(0, Math.floor(custom.detail.count));
+        recordAuthoritativeUnreadCount('messages', nextCount, { userId: user.id });
         setUnreadBadgeState({
           base: unreadMessagesCount,
-          count: Math.max(0, Math.floor(custom.detail.count)),
+          count: nextCount,
         });
       }
     };
@@ -212,9 +317,11 @@ function AppShellInner({
     const handleNotifUnreadSync = (event: Event) => {
       const custom = event as CustomEvent<UnreadNotificationsUpdatedDetail>;
       if (typeof custom.detail?.count === 'number' && Number.isFinite(custom.detail.count)) {
+        const nextCount = Math.max(0, Math.floor(custom.detail.count));
+        recordAuthoritativeUnreadCount('notifications', nextCount, { userId: user.id });
         setNotifBadgeState({
           base: unreadNotificationsCount,
-          count: Math.max(0, Math.floor(custom.detail.count)),
+          count: nextCount,
         });
       }
     };
@@ -226,25 +333,56 @@ function AppShellInner({
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshLiveUnreadCounts();
+      }
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void refreshLiveUnreadCounts();
+      }
+    };
+
     window.addEventListener(UNREAD_MESSAGES_EVENT, handleUnreadSync);
     window.addEventListener(UNREAD_NOTIFICATIONS_EVENT, handleNotifUnreadSync);
     window.addEventListener(MESSENGER_MOBILE_THREAD_EVENT, handleMobileThreadToggle);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       offUnread();
+      offConversationRead();
       offNotification();
       window.removeEventListener(UNREAD_MESSAGES_EVENT, handleUnreadSync);
       window.removeEventListener(UNREAD_NOTIFICATIONS_EVENT, handleNotifUnreadSync);
       window.removeEventListener(MESSENGER_MOBILE_THREAD_EVENT, handleMobileThreadToggle);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, [
+    onConversationRead,
     onMessageUnread,
     onNotificationNew,
     pathname,
+    refreshLiveUnreadCounts,
     unreadMessagesCount,
     unreadNotificationsCount,
     user.id,
   ]);
+
+  // Revalidate unread badge counts after a Socket.IO drop/reconnect.
+  React.useEffect(() => {
+    if (realtimeStatus === 'reconnecting' || realtimeStatus === 'disconnected') {
+      sawRealtimeDropRef.current = true;
+      return;
+    }
+    if (realtimeStatus === 'connected' && sawRealtimeDropRef.current) {
+      sawRealtimeDropRef.current = false;
+      void refreshLiveUnreadCounts();
+    }
+  }, [realtimeStatus, refreshLiveUnreadCounts]);
 
   const initials = getUserInitials(user.name, user.username);
   const profileHref = `/u/${encodeURIComponent(user.username)}`;
@@ -268,6 +406,7 @@ function AppShellInner({
       return;
     }
     setSigningOut(true);
+    resetUnreadBadgeStore();
     try {
       await authClient.signOut();
     } finally {
@@ -304,6 +443,7 @@ function AppShellInner({
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/feed"
+              prefetch={false}
               className="inline-flex shrink-0 items-center gap-2 rounded-md px-1 py-1 font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -446,6 +586,7 @@ function AppShellInner({
         >
           <Link
             href="/feed"
+            prefetch={false}
             className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
