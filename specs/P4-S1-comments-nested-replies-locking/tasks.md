@@ -1,0 +1,27 @@
+# Implementation Tasks: P4-S1 — 3-Level Nested Comments, Likes, Soft-Delete & Subtree Reply-Locking
+
+- [x] **Task 1: Shared Comment Schemas & Rate-Limit Policy (`packages/shared`)**
+  - Add `listCommentsQuerySchema` to `packages/shared/src/schemas/comment.ts` and add `RATE_LIMIT_POLICIES.commentLikesToggle` to `packages/shared/src/server/rate-limiter.ts`.
+  - Add unit tests in `packages/shared/src/__tests__/comment-schemas.test.ts`.
+- [x] **Task 2: Browser-Safe Comment DTOs & Pure Tree Helpers (`apps/web`)**
+  - Create `apps/web/src/lib/comment-types.ts` with typed comment DTOs and deterministic 3-level tree update helpers (insert, edit, subtree `repliesDisabled` propagation, soft/hard delete + tombstone pruning, like toggle).
+  - Add unit tests in `apps/web/src/lib/__tests__/comment-types.test.ts`.
+- [x] **Task 3: Comments Domain Service & Active Count Alignment (`apps/web`)**
+  - Implement `apps/web/src/lib/comments.ts` (`listPostComments`, `createComment`, `editComment`, `setCommentRepliesDisabled`, `deleteComment`, `likeComment`, `unlikeComment`) enforcing `canViewerSeePost`, 3-level nesting + L3 flattening, O(1) subtree `repliesDisabled` check, hybrid leaf/parent delete + orphaned tombstone pruning, `PUBLIC_USER_COLUMNS` projection, keyset cursor pagination, and Redis rate limiting.
+  - Update `hydratePosts` in `apps/web/src/lib/posts.ts` to count active non-deleted comments (`isNull(comments.deletedAt)`).
+- [x] **Task 4: Comment API Route Handlers & Unit Tests (`apps/web`)**
+  - Create `apps/web/src/lib/comment-route-handlers.ts` and wire Next.js routes:
+    - `apps/web/src/app/api/posts/[id]/comments/route.ts` (`GET`, `POST`)
+    - `apps/web/src/app/api/comments/[id]/route.ts` (`PATCH`, `DELETE`)
+    - `apps/web/src/app/api/comments/[id]/replies-disabled/route.ts` (`PATCH`)
+    - `apps/web/src/app/api/comments/[id]/like/route.ts` (`POST`, `DELETE`)
+  - Add unit tests in `apps/web/src/lib/__tests__/comment-route-handlers.test.ts`.
+- [x] **Task 5: Responsive Nested Comment UI & Post Integration (`apps/web`)**
+  - Build `apps/web/src/components/comments/delete-comment-dialog.tsx`, `comment-item.tsx`, and `comment-section.tsx` supporting Light/Dark modes and `375px` mobile + desktop layouts without horizontal overflow.
+  - Update `apps/web/src/app/posts/[id]/page.tsx` (SSR preload), `apps/web/src/components/posts/post-detail-view.tsx` (replace placeholder & live comment count sync), and `apps/web/src/components/posts/post-card.tsx` (`Comment` action + `#comments` link).
+  - Add component tests in `apps/web/src/components/comments/__tests__/comment-section.test.tsx`.
+- [x] **Task 6: Live PostgreSQL + Redis Integration Tests & Playwright E2E Tests**
+  - Add `apps/web/src/lib/__tests__/comments.integration.test.ts` covering 3-level nesting, L3 attachment, O(1) subtree `repliesDisabled` bypass denial, hybrid delete + tombstone pruning, post-author delete, edit, idempotent likes, post visibility boundaries, cross-post injection denial, cursor pagination, and Redis rate limiting.
+  - Add `apps/web/e2e/comments.spec.ts` covering desktop & mobile E2E flows including UI + direct API `403` subtree reply-lock bypass checks.
+- [x] **Task 7: Full Verification Suite (`atool verify P4-S1`, Integration & E2E)**
+  - Run `atool verify P4-S1 --json` (unit/component tests, lint, typecheck, build), `pnpm web:test:integration`, and `pnpm test:e2e`, resolving any failures until 100% green.

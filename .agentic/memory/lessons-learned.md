@@ -1,0 +1,22 @@
+# Lessons Learned
+
+> Accumulated gotchas, debugging insights, and workflow notes across sessions.
+> Add entries via `atool memory add lessons-learned --title "..." --body "..."`.
+
+## Better Auth v1.7 Drizzle/UUIDv7, RTL Cleanup & Playwright Port Isolation
+
+- **Date:** 2026-12-01
+
+1) Better Auth v1.7 SecondaryStorage requires get, set, delete, getAndDelete, and increment, and must be lazily initialized via getAuth() so next build does not require runtime DB/Redis/auth secrets. 2) Pass explicit field metadata to inferAdditionalFields(...) in browser authClient to type custom fields like username without importing server modules. 3) Register afterEach(cleanup) in apps/web/vitest.setup.ts since Vitest globals are disabled. 4) Run Playwright against a dedicated port (3100, reuseExistingServer: false) with waitUntil: 'load' and prefetch={false} on API links to avoid colliding with a local port-3000 dev server or stalling on Next.js 16 RSC prefetch streams.
+
+## Better Auth Session Cache Refresh, React 19 Theme Store & RSC Helper Boundaries
+
+- **Date:** 2026-12-02
+
+1) When updating user fields (e.g., users.theme_preference) while Better Auth secondaryStorage is enabled, update the cached ba:session:<token> JSON payload in place (preserving TTL) rather than deleting the key so active sessions stay authenticated and immediately reflect the new field. 2) Implement client ThemeProvider with React 19 useSyncExternalStore + a static inline <head> boot script (avoiding cookies() in RootLayout to keep public routes static/ISR and avoiding react-hooks/set-state-in-effect lint errors). 3) Keep pure utility helpers like getUserInitials in server/client-neutral lib modules instead of 'use client' UI files so Next.js Server Components can invoke them without RSC boundary errors.
+
+## Disable Better Auth Internal Rate Limiter When Using Dedicated Redis Limiter
+
+- **Date:** 2026-12-03
+
+Better Auth 1.7 auto-enables its built-in rate limiter (max 3/10s with X-Retry-After) in NODE_ENV=production even though it is off in development/test. Set rateLimit: { enabled: false } in createAuth so apps/web's Redis sliding-window limiter in auth-route-handler.ts remains the single authoritative limiter returning standard Retry-After headers across dev, test, and prod.

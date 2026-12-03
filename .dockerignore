@@ -1,0 +1,17 @@
+.git
+.github
+.agentic
+.agents
+.env
+.env.*
+!.env.example
+!apps/*/.env.example
+node_modules
+**/node_modules
+apps/web/.next
+apps/web/test-results
+apps/web/playwright-report
+**/dist
+**/*.log
+specs
+docs

@@ -1,0 +1,626 @@
+metadata:
+  artifact: roadmap
+  status: approved
+  version: 2
+  updated_at: '2026-12-01T15:35:40Z'
+  upstream_hashes:
+    project_context: 52024b1cd273917ef4f6a556a2cabe365bdc678a1dce8a2c2b7200d8687f8cc2
+    database: 067735b846533ed00cf04f0803c02689b3db14a44e7fc8d15fca941f8c9f01b4
+phases:
+- id: PHASE-1
+  title: Monorepo Foundation, Data Layer & Core Infrastructure
+  milestone: Working pnpm monorepo, complete PostgreSQL/Drizzle schema, Redis & security
+    utilities, and automated test harnesses ready
+  status: IMPLEMENTED
+  specs:
+  - id: P1-S1
+    slug: monorepo-foundation
+    title: Monorepo Workspace, Next.js App & Testing Harness
+    objective: Establish the pnpm workspace layout, Next.js App Router + Tailwind
+      CSS + shadcn/ui baseline, Zod-validated environment configuration, security
+      headers, and automated testing harnesses.
+    scope: pnpm workspace (apps/web, apps/realtime, packages/db, packages/shared),
+      Next.js + Tailwind + shadcn/ui setup, security HTTP headers, ESLint/TypeScript
+      config, Vitest + Testing Library + Playwright setup, .agentic/config.yaml verify
+      commands.
+    deliverables:
+    - pnpm workspace with apps/web, apps/realtime, packages/db, and packages/shared
+    - Zod-validated startup environment configuration and .env.example files
+    - Baseline Next.js security headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options,
+      Referrer-Policy)
+    - Configured Vitest, React Testing Library, and Playwright test runners with passing
+      smoke tests
+    requirements:
+    - Project Context Section 5
+    - Project Context Section 7.1
+    - ADR-002
+    depends_on: []
+    acceptance_criteria:
+    - pnpm install, typecheck, lint, build, and baseline Vitest/Playwright smoke tests
+      pass cleanly
+    - Next.js responses include configured security headers on all routes
+    - Missing required environment variables fail fast with clear Zod validation errors
+    status: IMPLEMENTED
+    started_at: '2026-12-01T15:37:44Z'
+    completed_at: '2026-12-01T16:22:26Z'
+  - id: P1-S2
+    slug: database-schema-migrations
+    title: PostgreSQL Drizzle Schema, Constraints & Extensions
+    objective: Implement the complete 15-table Drizzle ORM relational schema, UUIDv7
+      primary keys, integrity constraints, pg_trgm search indexes, and Neon/local
+      PostgreSQL client factory in packages/db.
+    scope: packages/db Drizzle schema for all 15 entities from docs/database/architecture.md,
+      initial SQL migrations, pg_trgm extension setup, local pg vs Neon pooled client
+      factory, seed script, and constraint verification tests.
+    deliverables:
+    - Complete Drizzle ORM schema and initial migrations matching docs/database/architecture.md
+    - UUIDv7 generator and DB client factory supporting local PostgreSQL (pgAdmin)
+      and Neon PostgreSQL
+    - Automated integration tests verifying PKs, FKs, check constraints, and partial
+      unique indexes
+    requirements:
+    - Project Context Section 5
+    - Project Context Section 7.2
+    - Database Architecture Sections 1-5
+    - ADR-008
+    depends_on:
+    - P1-S1
+    acceptance_criteria:
+    - Drizzle migrations apply cleanly to a fresh PostgreSQL database with pg_trgm
+      enabled
+    - Database constraints reject invalid comment depth (>3), self-follows, self-notifications,
+      oversized media_assets byte sizes, and duplicate friendship pairs
+    - Seed script populates realistic local development data idempotently
+    status: IMPLEMENTED
+    started_at: '2026-12-01T16:23:19Z'
+    completed_at: '2026-12-01T16:47:34Z'
+  - id: P1-S3
+    slug: redis-rate-limit-security
+    title: Redis Client, Rate Limiter & Shared Security Utilities
+    objective: Build the TLS-capable Redis client, reusable Redis-backed rate limiter,
+      shared Zod domain contracts, CSRF/origin validation helpers, and sanitized error
+      handling utilities.
+    scope: Redis connection wrapper (caching, rate limiting, Pub/Sub), sliding-window
+      rate limiter, packages/shared Zod schemas/constants (length & size caps, realtime
+      event types), centralized safe API error handler and structured logger.
+    deliverables:
+    - Shared Redis client factory supporting local Redis and authenticated TLS production
+      Redis
+    - Reusable Redis-backed rate limiter with configurable per-endpoint policies
+    - packages/shared domain constants, validation schemas, and typed realtime event
+      contracts
+    - Centralized API error sanitizer that strips stack traces and internal DB errors
+      from client responses
+    requirements:
+    - Project Context Section 5
+    - Project Context Section 6
+    - Project Context Section 7.1
+    - Database Architecture Section 2.7
+    depends_on:
+    - P1-S1
+    acceptance_criteria:
+    - Rate limiter enforces configured thresholds and returns HTTP 429 with Retry-After
+      headers
+    - Error handler returns consistent sanitized JSON payloads without leaking stack
+      traces or SQL details
+    - Unit and integration tests verify Redis wrapper, rate limiter, and shared Zod
+      cap schemas
+    status: IMPLEMENTED
+    started_at: '2026-12-01T16:52:07Z'
+    completed_at: '2026-12-01T17:19:32Z'
+- id: PHASE-2
+  title: Authentication, Profiles, Theme & App Shell
+  milestone: Users can sign up/in securely, navigate the mobile-first & desktop Light/Dark
+    shell, upload Cloudinary images, and manage profiles and account deletion
+  status: IMPLEMENTED
+  specs:
+  - id: P2-S1
+    slug: authentication-sessions
+    title: Better Auth (Email/Password & Google OAuth) & Session Security
+    objective: Implement secure authentication and session management using Better
+      Auth with the Drizzle adapter, Redis secondary session caching, Email + Password,
+      and Google OAuth.
+    scope: Better Auth configuration, sign-up/sign-in/sign-out pages and endpoints,
+      Google OAuth with auto-generated unique handle, HttpOnly/Secure/SameSite=Lax
+      cookie config, session rotation, auth rate limiting, and server-side session
+      guards.
+    deliverables:
+    - Better Auth server/client integration backed by packages/db and Redis session
+      cache
+    - Responsive Sign Up and Sign In flows supporting Email/Password and Google OAuth
+    - Auth guard utilities for Server Components, Route Handlers, and Server Actions
+    - Automated tests covering auth happy paths, brute-force rate limiting, session
+      invalidation, and unauthorized access
+    requirements:
+    - Project Context Section 4.1
+    - Project Context Section 7.1
+    - ADR-002
+    depends_on:
+    - P1-S2
+    - P1-S3
+    acceptance_criteria:
+    - Users can register, sign in, and sign out with Email + Password (passwords hashed
+      securely; cookies HttpOnly and SameSite=Lax)
+    - Google OAuth sign-in creates a user with a unique URL-safe handle when no account
+      exists
+    - Unauthenticated requests to protected APIs return HTTP 401 and protected pages
+      redirect cleanly to sign-in
+    - Brute-force login attempts are throttled via Redis rate limiting
+    status: IMPLEMENTED
+    started_at: '2026-12-01T17:21:15Z'
+    completed_at: '2026-12-02T03:10:27Z'
+  - id: P2-S2
+    slug: responsive-shell-theme
+    title: Mobile-First & Desktop Responsive Shell + Light/Dark Theme
+    objective: Build the Facebook-inspired responsive application shell with distinct
+      mobile and desktop layouts and persistent Light/Dark/System theme switching.
+    scope: Mobile bottom navigation and slide-out menu drawer, desktop top navbar
+      and 3-column layout (left/right sidebars + centered feed container), Light/Dark/System
+      theme switcher persisted via cookie/localStorage and synced to users.theme_preference
+      without hydration flash.
+    deliverables:
+    - Responsive AppShell with purpose-built mobile and desktop navigation layouts
+    - ThemeProvider and ThemeToggle persisting preference across sessions without
+      FOUC
+    - Reusable shadcn/ui dialog, dropdown, avatar, skeleton, and empty-state components
+    requirements:
+    - Project Context Section 4.11
+    - Project Context Section 5
+    depends_on:
+    - P2-S1
+    acceptance_criteria:
+    - Mobile viewport renders mobile-first bottom/drawer navigation and touch-friendly
+      controls without horizontal overflow
+    - Desktop viewport renders top navbar and balanced multi-column sidebar layout
+    - Switching between Light and Dark Mode persists across full page reloads and
+      new sessions without theme flash
+    status: IMPLEMENTED
+    started_at: '2026-12-02T03:15:41Z'
+    completed_at: '2026-12-02T03:47:15Z'
+  - id: P2-S3
+    slug: cloudinary-media-uploads
+    title: Server-Validated Cloudinary Upload Pipeline (media_assets)
+    objective: Implement the Vercel-compatible single-file image upload endpoint with
+      strict server-side MIME + magic-byte validation, Cloudinary signed storage,
+      and media_assets ownership tracking.
+    scope: POST /api/uploads accepting 1 image per request (<=4 MB post image JPEG/PNG/WebP/GIF;
+      <=2 MB avatar JPEG/PNG/WebP no GIF), magic-byte signature verification, Cloudinary
+      server-only upload and best-effort delete service, media_assets DB persistence,
+      upload rate limiting.
+    deliverables:
+    - Authenticated POST /api/uploads endpoint with MIME, magic-byte, and file-size
+      enforcement
+    - Server-only Cloudinary upload and best-effort asset deletion service
+    - media_assets ownership verification helpers for post and avatar attachment
+    - Security test suite covering spoofed extensions, oversized files, disallowed
+      MIME types, and cross-user asset attachment attempts
+    requirements:
+    - Project Context Section 4.10
+    - Project Context Section 7.1
+    - Database Architecture Section 2.2
+    - ADR-006
+    - ADR-007
+    depends_on:
+    - P2-S1
+    acceptance_criteria:
+    - Valid post images (<=4 MB) and avatars (<=2 MB) upload to Cloudinary and return
+      a media_assets record owned by the caller
+    - Spoofed files (e.g., executable or HTML renamed to .jpg), GIF avatars, and files
+      exceeding size caps are rejected server-side before Cloudinary is called
+    - Cloudinary API credentials are never bundled or leaked to client code
+    status: IMPLEMENTED
+    started_at: '2026-12-02T03:51:02Z'
+    completed_at: '2026-12-02T04:21:11Z'
+  - id: P2-S4
+    slug: user-profiles-account-settings
+    title: User Profiles, Avatar Management & Hybrid Account Deletion
+    objective: Deliver public/authenticated user profile pages, account/profile editing
+      (including 30-day username cooldown), avatar updates, and transactional Hybrid
+      Delete + Anonymize account deletion.
+    scope: Dedicated /u/[username] profile page (explicit safe public projection excluding
+      email), profile & account settings UI/APIs (name, bio, username with 30-day
+      cooldown, password change, avatar update), and immediate Hybrid Delete + Anonymize
+      account deletion with re-authentication and Redis/Cloudinary cleanup.
+    deliverables:
+    - /u/[username] profile page displaying safe public user metadata, bio, join date,
+      and social counts
+    - Settings pages and APIs for profile editing, avatar upload/replacement, username
+      change cooldown, and password updates
+    - Transactional account deletion endpoint and confirmation workflow following
+      Database Architecture Section 4.2
+    requirements:
+    - Project Context Section 4.1
+    - Project Context Section 4.4
+    - Project Context Section 4.9
+    - Database Architecture Section 4.2
+    - ADR-003
+    depends_on:
+    - P2-S2
+    - P2-S3
+    acceptance_criteria:
+    - Public /u/[username] HTML and API responses never include private fields such
+      as email or auth provider data
+    - Username changes enforce the 30-day cooldown and old /u/[old-username] URLs
+      return HTTP 404
+    - Account deletion rejects unverified requests without re-authentication, revokes
+      all sessions immediately, deletes personal data/posts/leaf comments/Cloudinary
+      assets, and anonymizes parent comments with replies and sent chat messages
+    status: IMPLEMENTED
+    started_at: '2026-12-02T04:22:57Z'
+    completed_at: '2026-12-02T04:58:15Z'
+- id: PHASE-3
+  title: Social Graph, Posts, Newsfeed & Discovery
+  milestone: Users can manage independent Friends and Following relationships, publish/edit/like/share
+    posts with photo grids, browse their newsfeed, and search users and public posts
+  status: IMPLEMENTED
+  specs:
+  - id: P3-S1
+    slug: friends-and-following
+    title: Separate Friends & Following Systems
+    objective: Implement mutual friendships (requests, accept/reject, cancel, unfriend,
+      atomic reciprocal auto-accept) and strictly independent one-way following relationships.
+    scope: Friendships API & UI (send, cancel, accept, reject, unfriend, friends list,
+      incoming/outgoing pending requests) using canonical pair uniqueness; independent
+      Follows API & UI (follow, unfollow, followers/following lists); profile relationship
+      controls.
+    deliverables:
+    - Friendships service, API routes, and UI views (friends list, incoming/outgoing
+      requests)
+    - Independent Follows service, API routes, and UI views (followers and following
+      lists)
+    - Integration tests verifying canonical pair uniqueness, reciprocal auto-accept,
+      and zero cross-coupling between friends and follows
+    requirements:
+    - Project Context Section 4.5
+    - Database Architecture Section 2.4
+    - ADR-004
+    - ADR-007
+    depends_on:
+    - P2-S4
+    acceptance_criteria:
+    - Accepting a friend request creates a mutual friendship without creating or modifying
+      any follows rows
+    - Unfollowing a friend leaves the friendship intact, and unfriending leaves any
+      follow relationship intact
+    - Simultaneous reciprocal friend requests atomically resolve into an ACCEPTED
+      friendship without duplicate rows
+    status: IMPLEMENTED
+    started_at: '2026-12-02T05:01:05Z'
+    completed_at: '2026-12-02T05:36:20Z'
+  - id: P3-S2
+    slug: posts-crud-media-visibility
+    title: Posts CRUD, Visibility Enforcement, Photo Grid & Post Details
+    objective: Deliver post creation, editing, deletion, up-to-4-image photo grid
+      rendering, strict per-post visibility enforcement, and dedicated post detail
+      pages.
+    scope: Create/edit/delete post APIs and composer UI (text <=5,000 chars, up to
+      4 verified media_assets images, PUBLIC/FRIENDS/ONLY_ME visibility), Cloudinary
+      cleanup on removed images and deleted posts, profile timeline visibility filtering,
+      and /posts/[id] detail page.
+    deliverables:
+    - Post composer, edit dialog, delete confirmation, and responsive 1-to-4 image
+      photo grid UI
+    - Server-side post CRUD APIs enforcing ownership, media_assets ownership, and
+      visibility checks
+    - Dedicated /posts/[id] detail page and profile timeline integration
+    requirements:
+    - Project Context Section 4.2
+    - Project Context Section 4.4
+    - Project Context Section 4.10
+    - ADR-003
+    depends_on:
+    - P3-S1
+    - P2-S3
+    acceptance_criteria:
+    - Non-authors receive HTTP 403 when attempting to edit or delete another user's
+      post
+    - FRIENDS posts are accessible only to the author and accepted friends; ONLY_ME
+      posts are accessible only to the author; unauthenticated visitors see PUBLIC
+      posts only
+    - Editing a post to remove images or deleting a post removes the DB records and
+      triggers best-effort Cloudinary cleanup
+    - Attempting to attach another user's media_assets ID is rejected with HTTP 403
+    status: IMPLEMENTED
+    started_at: '2026-12-02T05:38:08Z'
+    completed_at: '2026-12-02T06:42:11Z'
+  - id: P3-S3
+    slug: newsfeed-likes-shares
+    title: Cursor-Paginated Newsfeed, Post Likes & In-App Repost/Quote-Share
+    objective: Build the reverse-chronological cursor-paginated newsfeed, binary post
+      Like/Unlike toggle, and in-app Repost/Quote-Share with copy-link sharing.
+    scope: Authenticated /feed page and cursor-paginated feed API (own posts + friends
+      PUBLIC/FRIENDS + followed PUBLIC), batched post_likes toggle API & UI, in-app
+      repost/quote-share of PUBLIC posts (is_share + shared_post_id), copy link action,
+      and graceful "Post unavailable" fallback card.
+    deliverables:
+    - Reverse-chronological cursor-paginated newsfeed API and UI with infinite scroll
+      / load-more
+    - Idempotent post Like/Unlike toggle API and optimistic UI
+    - Repost / Quote-Share modal, API, copy-link control, and "Post unavailable" embedded
+      card
+    requirements:
+    - Project Context Section 4.2
+    - Project Context Section 7.2
+    - Database Architecture Section 3.1
+    depends_on:
+    - P3-S2
+    acceptance_criteria:
+    - Feed displays own posts (all visibilities), friends' PUBLIC and FRIENDS posts,
+      and followed non-friends' PUBLIC posts only, with zero duplicate or skipped
+      items across cursor pages
+    - Users can like and unlike posts idempotently with accurate like counts and no
+      N+1 queries
+    - Only PUBLIC posts can be reshared in-app (non-public share attempts return HTTP
+      403); deleting an original post or changing its visibility to FRIENDS/ONLY_ME
+      renders "Post unavailable" in the shared card
+    status: IMPLEMENTED
+    started_at: '2026-12-02T06:44:15Z'
+    completed_at: '2026-12-02T07:34:32Z'
+  - id: P3-S4
+    slug: search-and-discovery
+    title: User & Public Post Search + Discover People
+    objective: Provide lightweight PostgreSQL pg_trgm search across users and PUBLIC
+      posts plus a Discover People directory to help users build their network.
+    scope: Search API and responsive search UI (Users tab matching name/username;
+      Posts tab matching PUBLIC post content only), cursor-paginated results, and
+      Discover People section/page excluding self and existing friends/requests.
+    deliverables:
+    - /search page and header search input backed by pg_trgm indexed PostgreSQL queries
+    - Discover People widget/page with inline Add Friend and Follow actions
+    - Authorization tests confirming FRIENDS and ONLY_ME posts never appear in search
+      results
+    requirements:
+    - Project Context Section 4.6
+    - Database Architecture Section 3.1
+    depends_on:
+    - P3-S3
+    acceptance_criteria:
+    - User search matches partial display names and usernames without exposing private
+      email addresses
+    - Post search returns matching PUBLIC posts only and never leaks FRIENDS or ONLY_ME
+      posts
+    - Discover People displays suggested accounts with working Add Friend and Follow
+      buttons
+    status: IMPLEMENTED
+    started_at: '2026-12-02T07:58:10Z'
+    completed_at: '2026-12-02T08:48:59Z'
+- id: PHASE-4
+  title: Nested Comments & Reply Management
+  milestone: Complete 3-level nested comment system with likes, post/comment author
+    deletion, and frontend + backend subtree reply-locking
+  status: IMPLEMENTED
+  specs:
+  - id: P4-S1
+    slug: comments-nested-replies-locking
+    title: 3-Level Nested Comments, Likes, Soft-Delete & Subtree Reply-Locking
+    objective: Implement nested comments (up to 3 levels), comment likes, edit/delete
+      rules, and comment-author reply disabling enforced across the entire descendant
+      subtree on both frontend and backend.
+    scope: Comment CRUD APIs and UI on posts (max 2,000 chars, depth 1..3 with level-3
+      replies attaching at level 3), batch thread hydration via root_comment_id, comment
+      Like/Unlike toggle, comment author + post author delete rules (leaf hard-delete
+      vs parent [Comment deleted] soft-delete), and repliesDisabled toggle blocking
+      other users across all descendant levels.
+    deliverables:
+    - Comment thread APIs (create, reply, edit, delete, toggle repliesDisabled, like/unlike,
+      cursor-paginated thread fetch)
+    - Nested 3-level comment UI with reply composer, disabled-reply indicator, and
+      [Comment deleted] placeholder rendering
+    - Comprehensive authorization tests covering direct API bypass attempts against
+      disabled-reply comments and their child replies
+    requirements:
+    - Project Context Section 4.3
+    - Database Architecture Section 2.3
+    - ADR-004
+    depends_on:
+    - P3-S2
+    acceptance_criteria:
+    - Comments nest cleanly up to 3 levels and replies triggered on a level-3 comment
+      attach at level 3 under the same parent
+    - When a comment author sets repliesDisabled=true, other users are blocked from
+      replying to that comment AND any of its descendant replies in both the UI and
+      backend API (HTTP 403), while the author can still reply or re-enable
+    - Deleting a leaf comment removes it completely; deleting a parent comment with
+      active replies replaces it with "[Comment deleted]" while preserving child replies
+    - Both comment authors and the post author can delete comments; unauthorized users
+      receive HTTP 403
+    status: IMPLEMENTED
+    started_at: '2026-12-02T08:53:32Z'
+    completed_at: '2026-12-02T09:40:48Z'
+- id: PHASE-5
+  title: Real-Time Infrastructure, Messaging & Notifications
+  milestone: Dedicated Socket.IO realtime service bridged via Redis Pub/Sub powering
+    live text-only direct/group messaging and 8-event real-time notifications
+  status: IMPLEMENTED
+  specs:
+  - id: P5-S1
+    slug: realtime-service-pubsub
+    title: Node.js + Socket.IO Realtime Service, Auth Tokens & Redis Pub/Sub Bridge
+    objective: Build the standalone Node.js + Socket.IO service (apps/realtime), short-lived
+      signed WebSocket auth token minting in apps/web, Redis Pub/Sub event/control
+      channels, online presence, and typing indicator plumbing.
+    scope: POST /api/realtime/token in apps/web (60s signed token via Better Auth
+      session), apps/realtime Socket.IO server with strict CORS and stateless token
+      verification, Redis Pub/Sub subscribers (rt:events:message, rt:events:notification,
+      rt:control:evict, rt:control:disconnect), Redis presence heartbeats, typing
+      indicator room events, and client RealtimeProvider hook.
+    deliverables:
+    - apps/realtime standalone Node.js + Socket.IO server with health check and strict
+      origin CORS
+    - apps/web /api/realtime/token endpoint and typed Redis Pub/Sub publisher helpers
+    - Client-side Socket.IO connection hook with automatic token refresh and reconnect
+      handling
+    - Integration tests verifying invalid/expired token rejection, Pub/Sub fan-out,
+      room eviction, and force-disconnect
+    requirements:
+    - Project Context Section 4.1
+    - Project Context Section 4.7
+    - Project Context Section 5
+    - ADR-001
+    - ADR-005
+    - ADR-007
+    depends_on:
+    - P2-S1
+    - P1-S3
+    acceptance_criteria:
+    - Socket.IO rejects connections without a valid unexpired token minted by apps/web
+    - Publishing rt:control:evict immediately removes target user sockets from the
+      specified conversation room
+    - Publishing rt:control:disconnect immediately terminates all active sockets for
+      the deleted/logged-out user
+    - Online presence and typing events propagate in real time without touching PostgreSQL
+    status: IMPLEMENTED
+    started_at: '2026-12-02T09:46:17Z'
+    completed_at: '2026-12-02T10:19:17Z'
+  - id: P5-S2
+    slug: direct-and-group-messaging
+    title: Real-Time Text-Only Direct & Group Messaging
+    objective: Deliver Messenger-like 1-on-1 and group text messaging via the unified
+      apps/web write path and live Socket.IO fan-out, including group admin controls,
+      unread badges, presence, and typing indicators.
+    scope: Direct conversation creation/dedup (direct_pair_key), group chat creation
+      and management (max 50 members, creator ADMIN rename/add/remove, leave with
+      oldest-member admin auto-transfer & empty-group cleanup, rt:control:evict on
+      kick/leave), text-only message API (1..2,000 chars, zero file attachments),
+      cursor-paginated history, "Deleted User" rendering, unread badges (last_read_at),
+      responsive mobile chat & desktop split-pane Messenger UI.
+    deliverables:
+    - Messaging APIs in apps/web (conversations list, create DM/group, group admin
+      actions, send message, mark read, cursor-paginated history)
+    - Responsive mobile and desktop Messenger interface with real-time message updates,
+      unread badges, online dots, and typing indicators
+    - Authorization and concurrency tests covering non-member access denial, 50-member
+      group cap, admin auto-transfer, kicked-member socket eviction, and text-only
+      enforcement
+    requirements:
+    - Project Context Section 4.7
+    - Project Context Section 4.9
+    - Database Architecture Section 2.5
+    - ADR-005
+    depends_on:
+    - P5-S1
+    - P2-S4
+    acceptance_criteria:
+    - Messages sent in 1-on-1 or group chats appear in other participants' open browsers
+      in real time without page refresh
+    - Non-participants cannot view history, join rooms, or send messages (HTTP 403);
+      removed group members are evicted from live updates immediately
+    - Leaving a group as the sole admin transfers ADMIN to the oldest remaining member;
+      leaving as the last member deletes the empty group
+    - Messaging strictly rejects file/attachment payloads and enforces the 2,000-character
+      text limit
+    status: IMPLEMENTED
+    started_at: '2026-12-02T10:22:25Z'
+    completed_at: '2026-12-02T12:46:23Z'
+  - id: P5-S3
+    slug: realtime-notifications
+    title: Real-Time In-App Notification System
+    objective: Implement the persisted and real-time 8-event in-app notification system
+      with self-suppression, toggle-spam deduplication, unread badges, and read/unread
+      management.
+    scope: Notification creation service wired into all 8 triggers (POST_LIKE, POST_COMMENT,
+      COMMENT_REPLY, COMMENT_LIKE, POST_SHARE, FRIEND_REQUEST, FRIEND_ACCEPT, NEW_FOLLOWER),
+      dedup_key conflict handling, Redis Pub/Sub live push + unread count cache, cursor-paginated
+      notifications popover/page, mark-as-read & mark-all-as-read.
+    deliverables:
+    - Notification domain service hooked into post, comment, friendship, and follow
+      mutations
+    - Notifications API endpoints (list cursor-paginated, unread count, mark one read,
+      mark all read)
+    - Real-time notification bell badge, dropdown/page UI, and deep-links to target
+      content
+    requirements:
+    - Project Context Section 4.8
+    - Database Architecture Section 2.6
+    - ADR-007
+    depends_on:
+    - P5-S1
+    - P3-S3
+    - P4-S1
+    acceptance_criteria:
+    - All 8 social triggers persist notifications and push live updates to online
+      recipients without page refresh
+    - Self-triggered actions never generate notifications, and chat messages do not
+      create bell notifications
+    - Repeatedly toggling Like/Unlike or Follow/Unfollow does not produce duplicate
+      spam notifications
+    - Marking single or all notifications as read updates PostgreSQL, invalidates
+      the Redis unread cache, and syncs the UI badge
+    status: IMPLEMENTED
+    started_at: '2026-12-03T01:32:51Z'
+    completed_at: '2026-12-03T02:51:38Z'
+- id: PHASE-6
+  title: SEO Optimization, Security Hardening & Production Readiness
+  milestone: Search-engine-optimized public pages, verified security posture, and
+    full E2E regression coverage ready for production deployment
+  status: IMPLEMENTED
+  specs:
+  - id: P6-S1
+    slug: seo-metadata-sitemap-robots
+    title: Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robots
+    objective: Implement full SEO metadata, Open Graph social cards, semantic HTML,
+      canonical URLs, dynamic robots.txt, and dynamic sitemap.xml while strictly preventing
+      private data indexing.
+    scope: Next.js generateMetadata for /u/[username] and PUBLIC /posts/[id] (title,
+      description, Open Graph, canonical), semantic HTML landmarks, dynamic robots.txt
+      blocking private/auth/API routes, dynamic sitemap.xml listing public profiles
+      and PUBLIC posts only, noindex/nofollow on authenticated and non-public routes.
+    deliverables:
+    - Dynamic metadata and Open Graph generators for public profiles and PUBLIC post
+      detail pages
+    - Dynamic /robots.txt and /sitemap.xml route handlers backed by indexed queries
+    - Automated SEO and privacy-boundary tests verifying crawler access and zero leakage
+      of private data or non-public posts
+    requirements:
+    - Project Context Section 4.12
+    - Project Context Section 3
+    depends_on:
+    - P3-S2
+    - P2-S4
+    acceptance_criteria:
+    - Public profile pages and PUBLIC post pages render accurate SSR title, meta description,
+      Open Graph tags, and canonical URLs without exposing user emails
+    - Non-public posts (FRIENDS/ONLY_ME) and authenticated routes (/feed, /messages,
+      /notifications, /settings) emit noindex, nofollow and never appear in sitemap.xml
+    - robots.txt explicitly disallows /feed, /messages, /notifications, /settings,
+      /api, and /auth while referencing sitemap.xml
+    status: IMPLEMENTED
+    started_at: '2026-12-03T02:57:11Z'
+    completed_at: '2026-12-03T03:20:11Z'
+  - id: P6-S2
+    slug: security-hardening-e2e-regression
+    title: E2E Regression Suite, Security Verification & Production Readiness
+    objective: Execute comprehensive end-to-end Playwright regression tests across
+      mobile and desktop viewports, verify all security controls, and finalize production
+      deployment documentation for Vercel, Neon, Redis, Cloudinary, and apps/realtime.
+    scope: Multi-viewport Playwright E2E flows (auth, mobile/desktop shell & Light/Dark
+      persistence, uploads, feed/visibility/sharing, nested comments & reply-lock
+      bypass checks, independent friends/follows, two-browser real-time messaging
+      & group kick eviction, live notifications, hybrid account deletion), security
+      header/CORS/rate-limit verification, and production runbook.
+    deliverables:
+    - Complete Playwright E2E regression test suite covering critical user journeys
+      and security boundaries
+    - Security verification checklist and automated tests for CSP, CORS, rate limiting,
+      and authorization boundaries
+    - Production deployment guide for Vercel (apps/web), persistent Node host (apps/realtime),
+      Neon PostgreSQL, Redis, and Cloudinary
+    requirements:
+    - Project Context Section 5
+    - Project Context Section 6
+    - Project Context Section 7
+    depends_on:
+    - P3-S4
+    - P5-S2
+    - P5-S3
+    - P6-S1
+    acceptance_criteria:
+    - Full Vitest, Testing Library, and Playwright E2E suites pass across both mobile
+      and desktop viewports
+    - Automated security tests confirm authorization isolation, magic-byte upload
+      checks, subtree reply-lock enforcement, and private-data exclusion from crawlers
+    - Production build succeeds cleanly for both apps/web and apps/realtime with documented
+      environment configuration
+    status: IMPLEMENTED
+    started_at: '2026-12-03T03:22:54Z'
+    completed_at: '2026-12-03T03:57:02Z'
