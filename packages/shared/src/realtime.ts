@@ -61,6 +61,14 @@ export const realtimeMessageUnreadEventSchema = z.object({
   conversationId: uuidStr,
   messageId: uuidStr,
   senderId: uuidStr.nullable(),
+  senderName: z.string().max(LIMITS.DISPLAY_NAME_MAX_LENGTH).nullable().optional(),
+  senderUsername: z.string().max(LIMITS.USERNAME_MAX_LENGTH).nullable().optional(),
+  senderImage: z.string().nullable().optional(),
+  body: z
+    .string()
+    .min(LIMITS.MESSAGE_BODY_MIN_LENGTH)
+    .max(LIMITS.MESSAGE_BODY_MAX_LENGTH)
+    .optional(),
   createdAt: isoDateTimeStr,
 });
 

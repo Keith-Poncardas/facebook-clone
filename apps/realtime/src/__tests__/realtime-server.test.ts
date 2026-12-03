@@ -353,7 +353,38 @@ describe('createRealtimeServer (Socket.IO auth, CORS, rooms, Pub/Sub, presence &
       conversationId: CONV_ID,
       messageId: MSG_ID_1,
       senderId: ALICE_ID,
+      senderName: 'Alice',
+      senderUsername: 'alice',
+      senderImage: null,
+      body: 'Hello Bob!',
       createdAt: nowIso,
+    });
+
+    // Read watermark Pub/Sub reaches both conversation members AND reader's own user room
+    const bobReadPromise = waitForEvent<{
+      conversationId: string;
+      userId: string;
+      lastReadAt: string;
+    }>(bob, SOCKET_EVENTS.CONVERSATION_READ);
+    const aliceReadPromise = waitForEvent<{
+      conversationId: string;
+      userId: string;
+      lastReadAt: string;
+    }>(alice, SOCKET_EVENTS.CONVERSATION_READ);
+    await publishRealtimeEvent(pubsub, REDIS_CHANNELS.READ, {
+      conversationId: CONV_ID,
+      userId: BOB_ID,
+      lastReadAt: nowIso,
+    });
+    await expect(bobReadPromise).resolves.toEqual({
+      conversationId: CONV_ID,
+      userId: BOB_ID,
+      lastReadAt: nowIso,
+    });
+    await expect(aliceReadPromise).resolves.toEqual({
+      conversationId: CONV_ID,
+      userId: BOB_ID,
+      lastReadAt: nowIso,
     });
 
     // Malformed Pub/Sub payload is safely dropped without crashing server

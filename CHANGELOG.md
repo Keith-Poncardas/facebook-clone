@@ -3,6 +3,17 @@
 All notable changes to **SocialBook (`facebook-clone`)** are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) in lockstep across all workspace packages (`facebook-clone`, `@repo/web`, `@repo/realtime`, `@repo/db`, `@repo/shared`).
 
+## [1.0.1] - 2026-12-03
+
+Production hotfix resolving stale Next.js Client Router Cache snapshots on authenticated navigation, unread notification badge snap-back, and delayed/stale Messenger sidebar previews and read state.
+
+### Fixed
+- **System-Wide Dynamic Route Freshness:** Disabled `prefetch` on all dynamic authenticated navigation links (`nav-items.ts`, `AppShell` brand links) and configured `experimental.staleTimes.dynamic = 0` in `next.config.ts` so client-side navigation to `/notifications`, `/messages`, `/feed`, `/friends`, `/search`, and `/settings` always fetches fresh SSR payloads instead of stale prefetched snapshots.
+- **Notification Read & Badge Synchronization:** Added a user-scoped client `unread-badge-store` bridged across SPA route transitions, `cache: 'no-store'` background reconciliation on recent realtime arrival / tab visibility / bfcache restore / Socket.IO reconnect, and a brief awaited `PATCH /api/notifications/[id]/read` (`keepalive: true`, capped at 400ms) on unread notification click so badge counts update reliably without snapping back.
+- **Real-Time Messenger Preview, Thread Freshness & Read State:**
+  - Extended `SOCKET_EVENTS.MESSAGE_UNREAD` (`packages/shared` + `apps/realtime` `pubsub-bridge.ts`) with optional live preview fields (`body`, `senderName`, `senderUsername`, `senderImage`) and fanned out `CONVERSATION_READ` to both `conv:<id>` and `user:<userId>` for cross-tab and sidebar read synchronization.
+  - Updated `MessengerView` to immediately update left-sidebar latest message previews on `message:unread`, optimistically clear `unreadCount` at 0ms when selecting a conversation, persist `POST /api/conversations/[id]/read` with `keepalive: true`, always fetch fresh messages (`cache: 'no-store'`) when reopening conversations, and eliminate the `loadedMessagesMap` effect dependency that caused spurious Socket.IO room leave/rejoin cycles.
+
 ## [1.0.0] - 2026-12-03
 
 Initial production-ready v1.0.0 release completing all 6 roadmap phases (17 specifications).
