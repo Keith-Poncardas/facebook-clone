@@ -3,12 +3,12 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 22/22 specifications implemented (100%)
+- **Progress:** 24/25 specifications implemented (96%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 22 |
-| IN PROGRESS | 0 |
+| IMPLEMENTED | 24 |
+| IN PROGRESS | 1 |
 | PLANNED | 0 |
 | BLOCKED | 0 |
 | SUPERSEDED | 0 |
@@ -51,8 +51,13 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IMPLEM
     [IMPLEMENTED] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
     [IMPLEMENTED] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 
-FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
+FIXES — Bug Fixes & Maintenance  [STATUS: IN PROGRESS]
     [IMPLEMENTED] FIX-001 — Remove Development Landing Page and Serve Newsfeed at Root Route
+    [IN PROGRESS] FIX-002 — Add Git Workflow Developer Guide to README
+    [IMPLEMENTED] FIX-003 — Replace Custom Indeterminate Bar with Native nextjs-toploader
+
+FEATURES — Post-MVP Features & Enhancements  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FEAT-005 — Global Top Navigation Indeterminate Progress Bar
 
 ```
 
@@ -277,10 +282,27 @@ FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
   - [x] Story rings strictly enforce PUBLIC vs PRIVATE visibility across Messenger, Profiles, Feed/Posts/Comments, Search/Discover, and Story Tray with batched queries (zero N+1)
   - [x] Automated unit, integration, and desktop + mobile Playwright E2E tests verify all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency cap, 24h expiry, reactions, chat reply snapshots, and fallback states
 
-### FIXES — Bug Fixes & Maintenance (`IMPLEMENTED`)
+### FIXES — Bug Fixes & Maintenance (`IN PROGRESS`)
 **Milestone:** Verified bug fixes and regression safeguards.
 
 #### `[IMPLEMENTED]` `[FIX]` FIX-001: Remove Development Landing Page and Serve Newsfeed at Root Route
 - **Objective:** Root / renders obsolete static landing page instead of authenticated Newsfeed or unauthenticated sign-in redirect -> apps/web/src/app/page.tsx serves dev landing card while Newsfeed lives at /feed and guards/links default to /feed
 - **Depends on:** None
 - **Completed at:** `2026-12-04T07:39:40Z`
+
+#### `[IN PROGRESS]` `[FIX]` FIX-002: Add Git Workflow Developer Guide to README
+- **Objective:** README.md has no Git workflow guide -> add clear developer instructions for operating the project GitFlow & atool git workflow
+- **Depends on:** None
+
+#### `[IMPLEMENTED]` `[FIX]` FIX-003: Replace Custom Indeterminate Bar with Native nextjs-toploader
+- **Objective:** Top loader renders full-width overlay instead of progressive crawl -> FEAT-005 configured @bprogress/next with indeterminate:true, trickle:false, full-width CSS track/bars, and a custom wrapper instead of native nextjs-toploader
+- **Depends on:** None
+- **Completed at:** `2026-12-04T15:32:05Z`
+
+### FEATURES — Post-MVP Features & Enhancements (`IMPLEMENTED`)
+**Milestone:** Incremental context-anchored product features.
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-005: Global Top Navigation Indeterminate Progress Bar
+- **Objective:** Add a non-blocking top-of-viewport progress bar loader across Next.js App Router route transitions so users get immediate visual feedback while navigating or waiting for pages to compile and load.
+- **Depends on:** None
+- **Completed at:** `2026-12-04T15:09:03Z`

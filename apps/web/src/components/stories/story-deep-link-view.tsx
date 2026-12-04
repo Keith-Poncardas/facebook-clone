@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { type StoryGroupDto } from '@/lib/story-types';
 import { StoryInteractionFooter } from './story-interaction-footer';
 import { getInitialStoryIndex } from './story-preset-utils';

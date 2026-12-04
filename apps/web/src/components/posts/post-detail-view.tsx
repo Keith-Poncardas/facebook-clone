@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { useRouter } from 'nextjs-toploader/app';
 import {
   CommentSection,
   type CommentViewerSummary,
