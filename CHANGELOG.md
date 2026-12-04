@@ -3,6 +3,17 @@
 All notable changes to **SocialBook (`facebook-clone`)** are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) in lockstep across all workspace packages (`facebook-clone`, `@repo/web`, `@repo/realtime`, `@repo/db`, `@repo/shared`).
 
+## [v1.2.0] - 2026-12-04
+
+### Features
+- **navigation:** add native nextjs-toploader top progress bar (FEAT-005, FIX-003) (`d2257ec`)
+
+### Other Changes
+- **tooling:** commit remaining atool sync outputs (`a2dcc4b`)
+- **git:** align gitflow development branch and lockstep version files (`21ce5e4`)
+- merge: integrate feat/FEAT-005-global-top-navigation-indeterminate-progress-bar into development (`e369284`)
+- **tooling:** upgrade atool core skills and git workflow configuration (`d1d3ba7`)
+
 ## [1.1.1] - 2026-12-04
 
 Production hotfix (`FIX-001`) removing the obsolete development landing page at `/` and making `/` the primary Facebook-style Newsfeed entry point of SocialBook.
