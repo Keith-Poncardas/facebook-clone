@@ -8,10 +8,10 @@ trigger: always_on
 
 # Optional Git Workflow & Release Management Rules
 
-- **Strategy:** `gitflow` (production: `main`, integration/dev: `develop`, merge mode: `local`)
+- **Strategy:** `gitflow` (production: `main`, integration/dev: `development`, merge mode: `local`)
 - **Branch Prefixes:** `feat/*`, `fix/*`, `refactor/*`, `hotfix/*`
 - **Expected Remote:** `origin` (never assume a remote exists; support local-only repos cleanly)
-- **Versioning:** Semantic Versioning (`vMAJOR.MINOR.PATCH` + pre-releases on `develop`, final releases on `main`)
+- **Versioning:** Semantic Versioning (`vMAJOR.MINOR.PATCH` + pre-releases on `development`, final releases on `main`)
 
 ## Mandatory Safeguards
 1. **Run Preflight First:** Run `atool git status --json` or `atool git preflight --json` before Git mutations. Never attempt pushes when the expected remote is absent.

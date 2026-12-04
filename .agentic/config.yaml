@@ -21,7 +21,7 @@ workflow:
     enabled: true
     strategy: gitflow
     production_branch: main
-    development_branch: develop
+    development_branch: development
     branch_per_spec: true
     branch_prefix: feature/
     feature_branch_prefix: feat/
@@ -32,7 +32,12 @@ workflow:
     merge_mode: local
     tag_prefix: v
     changelog: true
-    version_files: []
+    version_files:
+    - package.json
+    - apps/web/package.json
+    - apps/realtime/package.json
+    - packages/db/package.json
+    - packages/shared/package.json
     deploy:
       auto_deploy: false
 commands:
