@@ -72,7 +72,7 @@ export function SignUpForm({ googleEnabled = false }: SignUpFormProps) {
         username: parsed.data.username,
         email: parsed.data.email,
         password: parsed.data.password,
-        callbackURL: '/feed',
+        callbackURL: '/',
       });
 
       if (result.error) {
@@ -84,7 +84,7 @@ export function SignUpForm({ googleEnabled = false }: SignUpFormProps) {
         return;
       }
 
-      router.push('/feed');
+      router.push('/');
       router.refresh();
     } catch {
       setFormError('Unable to create your account right now. Please try again.');
@@ -99,7 +99,7 @@ export function SignUpForm({ googleEnabled = false }: SignUpFormProps) {
     try {
       const result = await authClient.signIn.social({
         provider: 'google',
-        callbackURL: '/feed',
+        callbackURL: '/',
       });
       if (result.error) {
         setFormError('Google sign-in could not be started. Please try again.');

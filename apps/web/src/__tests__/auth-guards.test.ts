@@ -17,13 +17,13 @@ import {
 
 describe('@repo/web auth guards & callback URL sanitization', () => {
   it('allows relative same-origin callback URLs and rejects open redirects', () => {
-    expect(sanitizeCallbackUrl('/feed')).toBe('/feed');
+    expect(sanitizeCallbackUrl('/')).toBe('/');
     expect(sanitizeCallbackUrl('/u/alice?tab=posts')).toBe('/u/alice?tab=posts');
-    expect(sanitizeCallbackUrl('https://evil.example/phish')).toBe('/feed');
-    expect(sanitizeCallbackUrl('//evil.example/phish')).toBe('/feed');
-    expect(sanitizeCallbackUrl('/\\evil.example')).toBe('/feed');
-    expect(sanitizeCallbackUrl('javascript:alert(1)')).toBe('/feed');
-    expect(sanitizeCallbackUrl(undefined)).toBe('/feed');
+    expect(sanitizeCallbackUrl('https://evil.example/phish')).toBe('/');
+    expect(sanitizeCallbackUrl('//evil.example/phish')).toBe('/');
+    expect(sanitizeCallbackUrl('/\\evil.example')).toBe('/');
+    expect(sanitizeCallbackUrl('javascript:alert(1)')).toBe('/');
+    expect(sanitizeCallbackUrl(undefined)).toBe('/');
   });
 
   it('throws 401 AppError from requireApiSession when unauthenticated', async () => {
@@ -69,7 +69,19 @@ describe('@repo/web auth guards & callback URL sanitization', () => {
     expect(active.user.themePreference).toBe('dark');
   });
 
-  it('redirects unauthenticated page visitors to /auth/sign-in with safe callbackUrl', async () => {
+  it('redirects unauthenticated page visitors to /auth/sign-in with safe callbackUrl (omitting callbackUrl for /)', async () => {
+    redirectMock.mockClear();
+
+    let caughtRoot: unknown;
+    try {
+      await requirePageSession('/', async () => null);
+    } catch (error) {
+      caughtRoot = error;
+    }
+
+    expect(redirectMock).toHaveBeenCalledWith('/auth/sign-in');
+    expect((caughtRoot as Error).message).toContain('NEXT_REDIRECT');
+
     redirectMock.mockClear();
 
     let caught: unknown;

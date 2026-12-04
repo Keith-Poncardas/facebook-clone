@@ -85,9 +85,28 @@ describe('@repo/web auth forms', () => {
         username: 'alice_doe',
         email: 'alice@example.com',
         password: 'securepass123',
-        callbackURL: '/feed',
+        callbackURL: '/',
       });
-      expect(pushMock).toHaveBeenCalledWith('/feed');
+      expect(pushMock).toHaveBeenCalledWith('/');
+    });
+  });
+
+  it('defaults SignInForm post-login redirect to /', async () => {
+    signInEmailMock.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+
+    render(<SignInForm googleEnabled={false} />);
+
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'securepass123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await waitFor(() => {
+      expect(signInEmailMock).toHaveBeenCalledWith({
+        email: 'alice@example.com',
+        password: 'securepass123',
+        callbackURL: '/',
+      });
+      expect(pushMock).toHaveBeenCalledWith('/');
     });
   });
 });

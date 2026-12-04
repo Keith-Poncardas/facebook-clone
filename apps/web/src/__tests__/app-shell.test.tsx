@@ -14,7 +14,7 @@ const mockReplace = vi.fn();
 const mockRefresh = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/feed',
+  usePathname: () => '/',
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
@@ -70,11 +70,18 @@ describe('AppShell', () => {
     expect(screen.getByTestId('left-sidebar')).toBeInTheDocument();
     expect(screen.getByTestId('right-sidebar')).toBeInTheDocument();
 
-    // Primary nav marks Feed as current page and caps unread notifications at 99+
+    // Primary nav marks Feed (/) as current page and caps unread notifications at 99+
     const primaryNav = screen.getByRole('navigation', { name: 'Primary navigation' });
-    expect(within(primaryNav).getByRole('link', { name: 'Feed' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    const feedLink = within(primaryNav).getByRole('link', { name: 'Feed' });
+    expect(feedLink).toHaveAttribute('href', '/');
+    expect(feedLink).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByTestId('desktop-navbar')).getByRole('link', { name: 'SocialBook' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(within(screen.getByTestId('mobile-topbar')).getByRole('link', { name: 'SocialBook' })).toHaveAttribute(
+      'href',
+      '/',
     );
     expect(screen.getByTestId('desktop-badge-messages')).toHaveTextContent('4');
     expect(screen.getByTestId('desktop-badge-notifications')).toHaveTextContent('99+');

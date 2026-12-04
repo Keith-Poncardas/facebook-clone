@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.describe('Responsive AppShell & Zero-FOUC Light/Dark Theme E2E', () => {
-  test('toggles Light/Dark on public landing page and persists across reloads without flash', async ({
+  test('toggles Light/Dark on sign-in page (redirected from /) and persists across reloads without flash', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -13,6 +13,7 @@ test.describe('Responsive AppShell & Zero-FOUC Light/Dark Theme E2E', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/', { waitUntil: 'load' });
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
 
     // Switch to Dark mode via header dropdown toggle
     await page.getByRole('button', { name: /toggle theme/i }).click();
@@ -66,7 +67,7 @@ test.describe('Responsive AppShell & Zero-FOUC Light/Dark Theme E2E', () => {
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // 1. Register a fresh account and enter /feed
+    // 1. Register a fresh account and enter root Newsfeed (/)
     await page.goto('/auth/sign-up', { waitUntil: 'load' });
     await page.getByLabel('Display name').fill('Shell Tester');
     await page.getByLabel('Username').fill(username);
@@ -74,8 +75,12 @@ test.describe('Responsive AppShell & Zero-FOUC Light/Dark Theme E2E', () => {
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account/i }).click();
 
-    await expect(page).toHaveURL(/\/feed/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
     await expect(page.getByRole('main')).toBeVisible();
+
+    // Legacy /feed redirects authenticated users directly to /
+    await page.goto('/feed', { waitUntil: 'load' });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
     // 2. Verify zero horizontal overflow
     const hasOverflow = await page.evaluate(
@@ -159,7 +164,7 @@ test.describe('Responsive AppShell & Zero-FOUC Light/Dark Theme E2E', () => {
       await freshPage.getByLabel('Password').fill(password);
       await freshPage.getByRole('button', { name: /^sign in$/i }).click();
 
-      await expect(freshPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(freshPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
       await expect(freshPage.locator('html')).toHaveClass(/\bdark\b/);
 
       const persistedLocally = await freshPage.evaluate(() =>

@@ -29,7 +29,7 @@ test.describe('Real-Time Direct & Group Messaging E2E (P5-S2)', () => {
       await targetPage.getByLabel('Email').fill(`${username}@private-e2e.example.com`);
       await targetPage.getByLabel('Password').fill(password);
       await targetPage.getByRole('button', { name: /create account/i }).click();
-      await expect(targetPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(targetPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
     }
 
     // 1. Register Alice and Bob in two independent browser contexts

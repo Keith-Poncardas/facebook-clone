@@ -3,6 +3,17 @@
 All notable changes to **SocialBook (`facebook-clone`)** are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) in lockstep across all workspace packages (`facebook-clone`, `@repo/web`, `@repo/realtime`, `@repo/db`, `@repo/shared`).
 
+## [1.1.1] - 2026-12-04
+
+Production hotfix (`FIX-001`) removing the obsolete development landing page at `/` and making `/` the primary Facebook-style Newsfeed entry point of SocialBook.
+
+### Fixed
+- **Root Route (`/`) as Primary Application Entry:** Replaced the static development landing page in `apps/web/src/app/page.tsx` with the dynamic (`force-dynamic`), `noindex, nofollow` authenticated Newsfeed Server Component guarded by `requirePageSession('/')`.
+- **Clean Unauthenticated Redirects & Auth Flows:** Updated `sanitizeCallbackUrl` and `requirePageSession` in `apps/web/src/lib/auth-guards.ts` to default to `'/'` and redirect unauthenticated `/` visitors cleanly to `/auth/sign-in` (omitting redundant `?callbackUrl=%2F`), while preserving `?callbackUrl=...` for all other protected routes. Updated `/auth/sign-in`, `/auth/sign-up`, and auth forms to redirect authenticated users to `/`.
+- **Legacy `/feed` Permanent Redirect:** Replaced `apps/web/src/app/feed/page.tsx` with a `308` permanent redirect (`permanentRedirect('/')`) carrying `NOINDEX_ROBOTS` so existing bookmarks and external links transition seamlessly.
+- **Navigation & Internal Links:** Updated `AppShell` brand links, `NAV_ITEMS` (`Home` / `Feed` with exact `/` active matching), `PublicHeader` brand link (`prefetch={false}`), and Stories close/back links to consistently target `/`.
+- **SEO & Sitemap Alignment:** Removed unused `buildHomeMetadata()` from `apps/web/src/lib/seo.ts` and removed `/` from `apps/web/src/lib/sitemap.ts` so `/sitemap.xml` indexes only public `/u/[username]` profiles and `PUBLIC` `/posts/[id]` pages while `/robots.txt` keeps `Allow: /` and all private/auth/legacy disallow rules.
+
 ## [1.1.0] - 2026-12-04
 
 Feature release completing **`PHASE-7` — Stories (My Day), Chat Snapshots & Story Indicators** (`FEAT-001`–`FEAT-004`, 21/21 specifications implemented).

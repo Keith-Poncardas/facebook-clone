@@ -442,7 +442,7 @@ function AppShellInner({
           {/* Left Zone: Brand + Search entry */}
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
-              href="/feed"
+              href="/"
               prefetch={false}
               className="inline-flex shrink-0 items-center gap-2 rounded-md px-1 py-1 font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -585,7 +585,7 @@ function AppShellInner({
           className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-card/85 md:hidden"
         >
           <Link
-            href="/feed"
+            href="/"
             prefetch={false}
             className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

@@ -104,7 +104,7 @@ describe('SEO Sitemap PostgreSQL Integration (P6-S1)', () => {
     const urls = entries.map((entry) => entry.url);
     const serialized = JSON.stringify(entries);
 
-    expect(urls).toContain(`${siteUrl}/`);
+    expect(urls).not.toContain(`${siteUrl}/`);
     expect(urls).toContain(`${siteUrl}/u/${aliceUsername}`);
     expect(urls).toContain(`${siteUrl}/u/${bobUsername}`);
     expect(urls).toContain(`${siteUrl}/posts/${publicPostId}`);

@@ -156,7 +156,7 @@ test.describe('Security Hardening & Authorization Boundaries E2E (P6-S2)', () =>
       await alicePage.getByLabel('Email').fill(aliceEmail);
       await alicePage.getByLabel('Password').fill(password);
       await alicePage.getByRole('button', { name: /create account/i }).click();
-      await expect(alicePage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(alicePage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
       await bobPage.setExtraHTTPHeaders({ 'x-forwarded-for': `198.51.100.${octetB}` });
       await bobPage.goto('/auth/sign-up', { waitUntil: 'load' });
@@ -165,7 +165,7 @@ test.describe('Security Hardening & Authorization Boundaries E2E (P6-S2)', () =>
       await bobPage.getByLabel('Email').fill(bobEmail);
       await bobPage.getByLabel('Password').fill(password);
       await bobPage.getByRole('button', { name: /create account/i }).click();
-      await expect(bobPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(bobPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
       const aliceMe = (await (await aliceContext.request.get('/api/me')).json()) as {
         user: { id: string };

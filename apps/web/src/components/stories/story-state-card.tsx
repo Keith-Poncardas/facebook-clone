@@ -13,7 +13,7 @@ export interface StoryStateCardProps {
 
 export function StoryStateCard({
   variant,
-  backHref = '/feed',
+  backHref = '/',
   backLabel = 'Back to Newsfeed',
 }: StoryStateCardProps) {
   const isExpired = variant === 'expired';

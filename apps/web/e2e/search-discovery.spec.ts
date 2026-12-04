@@ -52,7 +52,7 @@ test.describe('Search & Discover People E2E (P3-S4)', () => {
       await targetPage.getByLabel('Email').fill(email);
       await targetPage.getByLabel('Password').fill(password);
       await targetPage.getByRole('button', { name: /create account/i }).click();
-      await expect(targetPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(targetPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
     }
 
     // 1. Register Alice (viewer) and Bob (target) in isolated sessions
@@ -95,7 +95,7 @@ test.describe('Search & Discover People E2E (P3-S4)', () => {
 
       // 3. Verify Discover People entry & inline Follow action (sidebar on desktop, /search on mobile)
       if (!isMobile) {
-        await page.goto('/feed', { waitUntil: 'load' });
+        await page.goto('/', { waitUntil: 'load' });
         const widget = page.getByTestId('discover-people-widget');
         await expect(widget).toBeVisible();
         await expect(widget.getByTestId(`discover-widget-item-${bobUsername}`)).toBeVisible();

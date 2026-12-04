@@ -46,7 +46,7 @@ test.describe('Separate Friends & Following Systems E2E', () => {
     await page.getByLabel('Email').fill(aliceEmail);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL(/\/feed/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
     // 3. Register Bob in a separate authenticated context
     const bobContext = await browser.newContext({
@@ -63,7 +63,7 @@ test.describe('Separate Friends & Following Systems E2E', () => {
       await bobPage.getByLabel('Email').fill(bobEmail);
       await bobPage.getByLabel('Password').fill(password);
       await bobPage.getByRole('button', { name: /create account/i }).click();
-      await expect(bobPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(bobPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
       // 4. Alice visits Bob's profile -> sends friend request -> verifies Follow stays independent
       await page.goto(`/u/${bobUsername}`, { waitUntil: 'load' });
