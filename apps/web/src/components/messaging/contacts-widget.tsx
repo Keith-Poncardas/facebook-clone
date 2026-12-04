@@ -4,7 +4,7 @@ import * as React from 'react';
 import { type PresenceStatus, type StoryRingStatus } from '@repo/shared';
 import { MessageCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useRealtime } from '@/components/realtime/realtime-provider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

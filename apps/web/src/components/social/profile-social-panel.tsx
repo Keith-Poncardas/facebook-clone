@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { StoryRingStatus } from '@repo/shared';
 import { CalendarDays, MessageCircle, Pencil, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';

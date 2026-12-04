@@ -733,7 +733,7 @@ phases:
 - id: FIXES
   title: Bug Fixes & Maintenance
   milestone: Verified bug fixes and regression safeguards.
-  status: IMPLEMENTED
+  status: IN PROGRESS
   specs:
   - id: FIX-001
     kind: fix
@@ -746,3 +746,39 @@ phases:
     status: IMPLEMENTED
     started_at: '2026-12-04T07:14:38Z'
     completed_at: '2026-12-04T07:39:40Z'
+  - id: FIX-002
+    kind: fix
+    slug: add-git-workflow-developer-guide-to-readme
+    title: Add Git Workflow Developer Guide to README
+    objective: README.md has no Git workflow guide -> add clear developer instructions
+      for operating the project GitFlow & atool git workflow
+    depends_on: []
+    status: IN PROGRESS
+    started_at: '2026-12-04T14:41:38Z'
+  - id: FIX-003
+    kind: fix
+    slug: replace-custom-indeterminate-bar-with-native-nextjs-toploader
+    title: Replace Custom Indeterminate Bar with Native nextjs-toploader
+    objective: Top loader renders full-width overlay instead of progressive crawl
+      -> FEAT-005 configured @bprogress/next with indeterminate:true, trickle:false,
+      full-width CSS track/bars, and a custom wrapper instead of native nextjs-toploader
+    depends_on: []
+    status: IMPLEMENTED
+    started_at: '2026-12-04T15:13:05Z'
+    completed_at: '2026-12-04T15:32:05Z'
+- id: FEATURES
+  title: Post-MVP Features & Enhancements
+  milestone: Incremental context-anchored product features.
+  status: IMPLEMENTED
+  specs:
+  - id: FEAT-005
+    kind: feature
+    slug: global-top-navigation-indeterminate-progress-bar
+    title: Global Top Navigation Indeterminate Progress Bar
+    objective: Add a non-blocking top-of-viewport progress bar loader across Next.js
+      App Router route transitions so users get immediate visual feedback while navigating
+      or waiting for pages to compile and load.
+    depends_on: []
+    status: IMPLEMENTED
+    started_at: '2026-12-04T14:48:39Z'
+    completed_at: '2026-12-04T15:09:03Z'
