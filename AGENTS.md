@@ -19,6 +19,7 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 
 | Skill | Description | Layer |
 |---|---|---|
+| `/agentic-migrate` | Brownfield Onboarding — Scan an existing codebase and legacy docs, reconcile code-first truth, and draft aligned SDD artifacts and a baseline roadmap for review. | `core` |
 | `/agentic-context` | Phase 2 — Capture raw project requirements (inline or file) and transform them into a structured, agent-ready docs/context/project-context.md. | `core` |
 | `/agentic-grill` | Universal Rigorous Grill — Interrogate and clear all Open Questions & Ambiguities in project-context.md, FEAT-NNN, FIX-NNN, or BATCH-NNN until approved. | `core` |
 | `/agentic-db` | Phase 4 — Design a paradigm-adaptive database architecture and Mermaid ERD from approved project-context.md (or mark not-applicable). | `core` |
@@ -30,6 +31,7 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 | `/agentic-verify` | Phase 6d / Day-2 Verify — Audit acceptance criteria with evidence, run atool verify, stamp IMPLEMENTED, and log bug-fix lessons. | `core` |
 | `/agentic-feature` | Day-2 Feature Intake — Sanitize vague feature idea(s) into a context-anchored draft spec or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
 | `/agentic-fix` | Day-2 Bug Fix Intake — Diagnose root cause and sanitize vague bug report(s) into a draft fix.md or BATCH-NNN brief (zero coding; hands off to /agentic-grill). | `core` |
+| `/agentic-git` | Optional Git Workflow — Manage guarded branching, AI-authored Conventional Commits, SemVer releases, conflict-safe merges, and deployment prep via atool git. | `core` |
 
 ## Deterministic CLI Helpers (`atool`)
 - `atool status` / `atool brief --json` / `atool check --phase <phase> [--spec <id>] --json` — Inspect context brief, approval gates, ambiguities & SHA-256 drift
@@ -49,8 +51,23 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 2. **Keep Raw Requirements & Custom Design References Immutable.** Append timestamped snapshots to `docs/context/raw-requirements.md` and preserve developer-supplied assets in `docs/design/references/`; never delete or overwrite them.
 3. **Roadmap Single Source of Truth.** Mutate roadmap state through `docs/roadmap/roadmap.yaml` and `atool roadmap` subcommands (`validate`, `render`, `next`, `add`, `start`, `block`, `supersede`, `complete`, `sync-hashes`). Never hand-edit statuses directly in `docs/roadmap/ROADMAP.md`.
 4. **Surgical Day-2 Upstream Sync.** After an approved Day-2 surgical delta to `project-context.md`, `database/`, or `design-system.md`, stamp approval with `atool approve <artifact>` and run `atool roadmap sync-hashes` so active artifacts remain drift-free while historical `IMPLEMENTED` specs stay untouched.
-5. **Preserve History on Requirement Changes.** When requirements invalidate a planned or in-progress specification, mark it `SUPERSEDED` via `atool roadmap supersede <old> --by <new>` instead of deleting it.
+5. **Preserve History on Requirement Changes.** When requirements invalidate a planned or in-progress specification, mark it `SUPERSEDED` via `atool roadmap supersede <old> --by <new>` instead of deleting it. For brownfield migrations, already-shipped capabilities may be recorded as `IMPLEMENTED` with `origin: baseline` and `evidence:` file paths, while all new and Day-2 specifications must pass the full verification gate.
 6. **Customize in `.agentic/custom/`.** To customize built-in skills, rules, agents, or prompts, place overrides in `.agentic/custom/` and run `atool sync` rather than editing `.agentic/core/`.
+
+### git-workflow
+# Optional Git Workflow & Release Management Rules
+
+- **Strategy:** `gitflow` (production: `main`, integration/dev: `develop`, merge mode: `local`)
+- **Branch Prefixes:** `feat/*`, `fix/*`, `refactor/*`, `hotfix/*`
+- **Expected Remote:** `origin` (never assume a remote exists; support local-only repos cleanly)
+- **Versioning:** Semantic Versioning (`vMAJOR.MINOR.PATCH` + pre-releases on `develop`, final releases on `main`)
+
+## Mandatory Safeguards
+1. **Run Preflight First:** Run `atool git status --json` or `atool git preflight --json` before Git mutations. Never attempt pushes when the expected remote is absent.
+2. **Protect Production (`main`):** Never develop features/fixes directly on `main`. Use `atool git start <feature|fix|refactor|hotfix> <name>`.
+3. **Conventional Commits Only:** Use `/agentic-git` or `atool git commit` (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`) with pre-commit validation.
+4. **Validated Merges & Releases:** Always use `atool git merge` / `atool git release` (full verification gate, safe conflict abort, explicit `--confirm-prod` required for `main`).
+5. **Zero Auto-Deploy:** Never deploy automatically; use `atool git deploy-prep` and pass `--deploy` only when explicitly confirmed and configured.
 
 ### sdd-workflow
 # Spec-Driven Development (SDD) Workflow Rules
@@ -63,4 +80,5 @@ This repository uses **agentic-tooling (`atool`)** for 6-phase Spec-Driven Devel
 6. **No Premature Completion.** Never mark a specification `IMPLEMENTED` merely because code was written. Complete `/agentic-verify` (or the verification gate in `/agentic-feature` / `/agentic-fix`: acceptance evidence in `verification.md` + configured automated checks via `atool verify <spec-id>` + explicit developer sign-off).
 7. **Day-2 Sanitize → Grill → Hard Gate → Execute.** `/agentic-feature` and `/agentic-fix` are strictly **Sanitize & Draft Only** (never edit source code). Always run `atool brief --json` and produce a sanitized `status: draft` brief (`spec.md`, `fix.md`, or `docs/changes/BATCH-NNN-*.md`) capturing verbatim raw input and explicit `## Open Questions & Ambiguities`. Resolve all open questions via `/agentic-grill <ID>` and lock approval (`atool approve spec|fix|batch <ID>`, which deterministically rejects unresolved ambiguities) before running `/agentic-plan`, `/agentic-implement`, or `/agentic-verify`.
 8. **Preserve Developer Customizations.** Never overwrite `.agentic/custom/`, `docs/context/raw-requirements.md`, or `docs/design/references/`. Record durable architectural decisions and bug-fix lessons in `.agentic/memory/` via `atool memory add`.
+9. **Brownfield Migration Discipline.** When onboarding an existing repository via `atool migrate` and `/agentic-migrate`, treat the verified codebase as ground truth for shipped behavior, preserve legacy docs non-destructively in `docs/context/raw-requirements.md`, mark already-shipped roadmap items with `origin: baseline` + `evidence:`, surface legacy-vs-code conflicts under `Open Questions & Ambiguities`, and never auto-approve migrated drafts.
 <!-- ATOOL:END -->

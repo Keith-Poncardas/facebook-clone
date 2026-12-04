@@ -4,7 +4,7 @@ import * as React from 'react';
 import { APP_NAME, signInSchema } from '@repo/shared';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { Button } from '@/components/ui/button';
 import {
   Card,

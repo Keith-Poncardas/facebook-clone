@@ -21,6 +21,11 @@ phases:
         requirements:
           - Project Context Section 5
         depends_on: []
+        # Optional for migrated brownfield baseline capabilities:
+        # origin: baseline   # "sdd" (default) | "baseline"
+        # evidence:
+        #   - src/example/module.py
+        #   - tests/test_example.py
         acceptance_criteria:
           - Project installs and runs cleanly in a fresh environment
           - Baseline automated test suite passes

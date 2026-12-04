@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import NextTopLoader from 'nextjs-toploader';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { buildRootMetadata } from '@/lib/seo';
 import { buildThemeBootScript } from '@/lib/theme';
@@ -22,6 +23,13 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen font-sans">
+        <NextTopLoader
+          color="var(--primary)"
+          height={3}
+          showSpinner={false}
+          shadow="0 0 10px var(--primary),0 0 5px var(--primary)"
+          showForHashAnchor={false}
+        />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
