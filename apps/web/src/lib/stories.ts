@@ -64,7 +64,6 @@ import {
   type StoryFeedResponseDto,
   type StoryGroupDto,
   type StoryItemDto,
-  type StoryRingStatus,
   type StoryViewerDto,
   type StoryViewsListResponseDto,
   type ToggleStoryHeartResponseDto,
@@ -820,70 +819,7 @@ export async function listStoryViews(
   };
 }
 
-/**
- * Batched, zero-N+1 visibility-aware story ring status lookup for arbitrary user IDs.
- * - Unauthenticated viewers always receive `'none'` for every target user.
- * - Strictly excludes expired stories (`expires_at <= now`) and other users' `PRIVATE` stories.
- * - Returns `'unseen'` when >= 1 accessible active story has not been viewed by `viewerId`,
- *   `'seen'` when all accessible active stories have been viewed, and `'none'` otherwise.
- */
-export async function getStoryRingStatusMap(
-  db: Pick<Database, 'select'>,
-  viewerId: string | null | undefined,
-  targetUserIds: readonly string[],
-  now: Date = new Date(),
-): Promise<Record<string, StoryRingStatus>> {
-  const uniqueIds = Array.from(new Set(targetUserIds.filter((id) => id.length > 0)));
-  const statusMap: Record<string, StoryRingStatus> = {};
-
-  for (const id of uniqueIds) {
-    statusMap[id] = 'none';
-  }
-
-  if (uniqueIds.length === 0 || !viewerId) {
-    return statusMap;
-  }
-
-  const activeRows = await db
-    .select({
-      id: stories.id,
-      authorId: stories.authorId,
-    })
-    .from(stories)
-    .where(
-      and(
-        inArray(stories.authorId, uniqueIds),
-        gt(stories.expiresAt, now),
-        or(eq(stories.authorId, viewerId), eq(stories.visibility, 'PUBLIC'))!,
-      ),
-    );
-
-  if (activeRows.length === 0) {
-    return statusMap;
-  }
-
-  const activeStoryIds = activeRows.map((row) => row.id);
-  const viewedRows = await db
-    .select({ storyId: storyViews.storyId })
-    .from(storyViews)
-    .where(and(eq(storyViews.viewerId, viewerId), inArray(storyViews.storyId, activeStoryIds)));
-
-  const viewedSet = new Set(viewedRows.map((row) => row.storyId));
-
-  const storyIdsByAuthor = new Map<string, string[]>();
-  for (const row of activeRows) {
-    const list = storyIdsByAuthor.get(row.authorId) ?? [];
-    list.push(row.id);
-    storyIdsByAuthor.set(row.authorId, list);
-  }
-
-  for (const [authorId, storyIds] of storyIdsByAuthor.entries()) {
-    const hasUnseen = storyIds.some((id) => !viewedSet.has(id));
-    statusMap[authorId] = hasUnseen ? 'unseen' : 'seen';
-  }
-
-  return statusMap;
-}
+export { getStoryRingStatusMap } from './story-rings';
 
 function resolveStoryRedisClient(
   deps: Pick<StoryServiceDeps, 'redis'>,

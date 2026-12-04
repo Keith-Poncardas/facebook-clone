@@ -138,6 +138,10 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
     [],
   );
 
+  const handleCloseViewer = useCallback(() => {
+    setViewerGroupIndex(null);
+  }, []);
+
   const handleOpenOwnStories = useCallback(() => {
     if (feed.ownGroup && feed.ownGroup.stories.length > 0) {
       setViewerGroupIndex(0);
@@ -229,12 +233,9 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
             {/* Top-left circular avatar with story ring */}
             <div className="absolute left-2.5 top-2.5">
               <Avatar
-                className={cn(
-                  'size-9 ring-offset-2 ring-offset-black/40',
-                  feed.ownGroup.hasUnseen
-                    ? 'ring-2 ring-primary'
-                    : 'ring-2 ring-white/50',
-                )}
+                className="size-9"
+                storyRing={feed.ownGroup.hasUnseen ? 'unseen' : 'seen'}
+                storyRingTone="on-media"
               >
                 {feed.ownGroup.author.image ? (
                   <AvatarImage
@@ -281,12 +282,9 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
               {/* Top-left author avatar with blue/primary unseen ring or muted seen ring */}
               <div className="absolute left-2.5 top-2.5">
                 <Avatar
-                  className={cn(
-                    'size-9 ring-offset-2 ring-offset-black/40',
-                    group.hasUnseen
-                      ? 'ring-[2.5px] ring-primary'
-                      : 'ring-2 ring-white/45',
-                  )}
+                  className="size-9"
+                  storyRing={group.hasUnseen ? 'unseen' : 'seen'}
+                  storyRingTone="on-media"
                 >
                   {group.author.image ? (
                     <AvatarImage src={group.author.image} alt={group.author.name} />
@@ -358,7 +356,7 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
         <StoryViewer
           groups={viewerGroups}
           initialGroupIndex={viewerGroupIndex}
-          onClose={() => setViewerGroupIndex(null)}
+          onClose={handleCloseViewer}
           onStoryViewed={handleStoryViewed}
           onStoryDeleted={handleStoryDeleted}
           renderFooter={({ story, group, setPaused }) => (
@@ -368,7 +366,7 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
               author={group.author}
               setPaused={setPaused}
               onStoryHearted={handleStoryHearted}
-              onCloseViewer={() => setViewerGroupIndex(null)}
+              onCloseViewer={handleCloseViewer}
             />
           )}
         />

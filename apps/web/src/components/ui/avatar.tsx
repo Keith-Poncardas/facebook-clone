@@ -2,18 +2,43 @@
 
 import * as React from 'react';
 import * as AvatarPrimitive from '@radix-ui/react-avatar';
+import type { StoryRingStatus } from '@repo/shared';
 import { getUserInitials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 
+export type AvatarStoryRingTone = 'default' | 'on-media';
+
+export interface AvatarProps extends React.ComponentProps<typeof AvatarPrimitive.Root> {
+  storyRing?: StoryRingStatus;
+  storyRingTone?: AvatarStoryRingTone;
+}
+
+const STORY_RING_CLASSES: Record<AvatarStoryRingTone, Record<StoryRingStatus, string>> = {
+  default: {
+    none: '',
+    unseen: 'ring-2 ring-primary ring-offset-2 ring-offset-background',
+    seen: 'ring-2 ring-muted-foreground/45 ring-offset-2 ring-offset-background',
+  },
+  'on-media': {
+    none: '',
+    unseen: 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-black/40',
+    seen: 'ring-2 ring-white/50 ring-offset-2 ring-offset-black/40',
+  },
+};
+
 function Avatar({
   className,
+  storyRing = 'none',
+  storyRingTone = 'default',
   ...props
-}: React.ComponentProps<typeof AvatarPrimitive.Root>) {
+}: AvatarProps) {
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
+      data-story-ring={storyRing}
       className={cn(
         'relative flex size-10 shrink-0 overflow-hidden rounded-full bg-secondary',
+        STORY_RING_CLASSES[storyRingTone][storyRing],
         className,
       )}
       {...props}

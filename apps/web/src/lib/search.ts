@@ -44,6 +44,7 @@ import {
   serializePublicUser,
   type ViewerRelationship,
 } from './social-relationships';
+import { getStoryRingStatusMap } from './story-rings';
 
 export interface SearchServiceDeps {
   db: Database;
@@ -199,14 +200,14 @@ export async function searchUsers(
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
 
-  const relationshipMap = await getViewerRelationshipsMap(
-    deps.db,
-    normalizedViewer,
-    pageRows.map((row) => row.id),
-  );
+  const pageUserIds = pageRows.map((row) => row.id);
+  const [relationshipMap, storyRingMap] = await Promise.all([
+    getViewerRelationshipsMap(deps.db, normalizedViewer, pageUserIds),
+    getStoryRingStatusMap(deps.db, normalizedViewer, pageUserIds),
+  ]);
 
   const items = pageRows.map((row) => ({
-    user: serializePublicUser(row),
+    user: serializePublicUser(row, storyRingMap[row.id] ?? 'none'),
     relationship:
       relationshipMap.get(row.id.toLowerCase()) ?? defaultRelationship(row.id, normalizedViewer),
   }));
@@ -350,14 +351,14 @@ export async function listDiscoverPeople(
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
 
-  const relationshipMap = await getViewerRelationshipsMap(
-    deps.db,
-    normalizedViewer,
-    pageRows.map((row) => row.id),
-  );
+  const pageUserIds = pageRows.map((row) => row.id);
+  const [relationshipMap, storyRingMap] = await Promise.all([
+    getViewerRelationshipsMap(deps.db, normalizedViewer, pageUserIds),
+    getStoryRingStatusMap(deps.db, normalizedViewer, pageUserIds),
+  ]);
 
   const items = pageRows.map((row) => ({
-    user: serializePublicUser(row),
+    user: serializePublicUser(row, storyRingMap[row.id] ?? 'none'),
     relationship:
       relationshipMap.get(row.id.toLowerCase()) ?? defaultRelationship(row.id, normalizedViewer),
   }));

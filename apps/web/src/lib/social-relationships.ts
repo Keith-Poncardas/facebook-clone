@@ -1,5 +1,9 @@
 import { and, type Database, eq, follows, friendships, inArray, or } from '@repo/db';
-import { AppError, type SocialFriendshipState } from '@repo/shared';
+import {
+  AppError,
+  type SocialFriendshipState,
+  type StoryRingStatus,
+} from '@repo/shared';
 
 export interface SocialUserSummary {
   id: string;
@@ -8,6 +12,7 @@ export interface SocialUserSummary {
   image: string | null;
   bio: string | null;
   createdAt: string;
+  storyRing?: StoryRingStatus;
 }
 
 export interface ViewerRelationship {
@@ -44,14 +49,17 @@ export function canonicalUserPair(userA: string, userB: string): [string, string
   return normalizedA < normalizedB ? [normalizedA, normalizedB] : [normalizedB, normalizedA];
 }
 
-export function serializePublicUser(row: {
-  id: string;
-  name: string;
-  username: string;
-  image: string | null;
-  bio: string | null;
-  createdAt: Date;
-}): SocialUserSummary {
+export function serializePublicUser(
+  row: {
+    id: string;
+    name: string;
+    username: string;
+    image: string | null;
+    bio: string | null;
+    createdAt: Date;
+  },
+  storyRing?: StoryRingStatus,
+): SocialUserSummary {
   return {
     id: row.id,
     name: row.name,
@@ -59,6 +67,7 @@ export function serializePublicUser(row: {
     image: row.image,
     bio: row.bio,
     createdAt: row.createdAt.toISOString(),
+    ...(storyRing !== undefined ? { storyRing } : {}),
   };
 }
 

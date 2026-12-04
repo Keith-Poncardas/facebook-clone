@@ -32,6 +32,7 @@ import {
   type SocialListItem,
   type ViewerRelationship,
 } from './social-relationships';
+import { getStoryRingStatusMap } from './story-rings';
 
 export type FollowRedisClientLike = Pick<BetterAuthRedisClientLike, 'del'> &
   Partial<RateLimitRedisEvaluator> &
@@ -264,17 +265,17 @@ export async function listUserFollowers(
     return { items: [], nextCursor: null };
   }
 
-  const relationshipMap = options.viewerId
-    ? await getViewerRelationshipsMap(
-        db,
-        options.viewerId,
-        pageRows.map((row) => row.followerId),
-      )
-    : null;
+  const followerIds = pageRows.map((row) => row.followerId);
+  const [relationshipMap, storyRingMap] = await Promise.all([
+    options.viewerId
+      ? getViewerRelationshipsMap(db, options.viewerId, followerIds)
+      : Promise.resolve(null),
+    getStoryRingStatusMap(db, options.viewerId ?? null, followerIds),
+  ]);
 
   const items: SocialListItem[] = pageRows.map((row) => {
     const item: SocialListItem = {
-      user: serializePublicUser(row.user),
+      user: serializePublicUser(row.user, storyRingMap[row.user.id] ?? 'none'),
       connectedAt: row.followedAt.toISOString(),
     };
     if (relationshipMap) {
@@ -342,17 +343,17 @@ export async function listUserFollowing(
     return { items: [], nextCursor: null };
   }
 
-  const relationshipMap = options.viewerId
-    ? await getViewerRelationshipsMap(
-        db,
-        options.viewerId,
-        pageRows.map((row) => row.followingId),
-      )
-    : null;
+  const followingIds = pageRows.map((row) => row.followingId);
+  const [relationshipMap, storyRingMap] = await Promise.all([
+    options.viewerId
+      ? getViewerRelationshipsMap(db, options.viewerId, followingIds)
+      : Promise.resolve(null),
+    getStoryRingStatusMap(db, options.viewerId ?? null, followingIds),
+  ]);
 
   const items: SocialListItem[] = pageRows.map((row) => {
     const item: SocialListItem = {
-      user: serializePublicUser(row.user),
+      user: serializePublicUser(row.user, storyRingMap[row.user.id] ?? 'none'),
       connectedAt: row.followedAt.toISOString(),
     };
     if (relationshipMap) {

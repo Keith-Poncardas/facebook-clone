@@ -3,13 +3,13 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 20/21 specifications implemented (95%)
+- **Progress:** 21/21 specifications implemented (100%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 20 |
+| IMPLEMENTED | 21 |
 | IN PROGRESS | 0 |
-| PLANNED | 1 |
+| PLANNED | 0 |
 | BLOCKED | 0 |
 | SUPERSEDED | 0 |
 
@@ -45,11 +45,11 @@ PHASE-6 — SEO Optimization, Security Hardening & Production Readiness  [STATUS
     [IMPLEMENTED] P6-S1 — Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robots
     [IMPLEMENTED] P6-S2 — E2E Regression Suite, Security Verification & Production Readiness
 
-PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PROGRESS]
+PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] FEAT-001 — Stories Data Model, Cloudinary Upload Surface & Core Stories API
     [IMPLEMENTED] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
     [IMPLEMENTED] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
-    [PLANNED    ] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
+    [IMPLEMENTED] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 
 ```
 
@@ -232,7 +232,7 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PRO
   - [x] Automated security tests confirm authorization isolation, magic-byte upload checks, subtree reply-lock enforcement, and private-data exclusion from crawlers
   - [x] Production build succeeds cleanly for both apps/web and apps/realtime with documented environment configuration
 
-### PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators (`IN PROGRESS`)
+### PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators (`IMPLEMENTED`)
 **Milestone:** Deliver Stories (My Day), Chat Snapshots & Story Indicators specifications.
 
 #### `[IMPLEMENTED]` `[FEATURE]` FEAT-001: Stories Data Model, Cloudinary Upload Surface & Core Stories API
@@ -265,10 +265,11 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PRO
   - [x] Both reply sender and story author see the native story snapshot inside Messenger and can click it to open the original story when still active and permitted
   - [x] Expired stories display Story expired and deleted or inaccessible stories display Story unavailable instead of broken previews
 
-#### `[PLANNED]` `[FEATURE]` FEAT-004: Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-004: Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 - **Objective:** Integrate reusable visibility-aware Story Ring styling into Avatar (blue/primary for unseen active stories, muted/gray when all viewed, none when inaccessible or unauthenticated) across Story Tray, Messenger list & panel, Profiles, Newsfeed/Posts/Comments, and Search/Discover using batched zero-N+1 queries, plus desktop & mobile Playwright E2E regression tests covering all 16 acceptance scenarios.
 - **Depends on:** FEAT-001, FEAT-002, FEAT-003
+- **Completed at:** `2026-12-04T05:57:13Z`
 - **Acceptance Criteria:**
-  - [ ] Avatar story ring appears blue/primary for >=1 accessible unseen active story, muted/gray when all accessible active stories are viewed, and absent when no accessible active story exists or viewer is unauthenticated
-  - [ ] Story rings strictly enforce PUBLIC vs PRIVATE visibility across Messenger, Profiles, Feed/Posts/Comments, Search/Discover, and Story Tray with batched queries (zero N+1)
-  - [ ] Automated unit, integration, and desktop + mobile Playwright E2E tests verify all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency cap, 24h expiry, reactions, chat reply snapshots, and fallback states
+  - [x] Avatar story ring appears blue/primary for >=1 accessible unseen active story, muted/gray when all accessible active stories are viewed, and absent when no accessible active story exists or viewer is unauthenticated
+  - [x] Story rings strictly enforce PUBLIC vs PRIVATE visibility across Messenger, Profiles, Feed/Posts/Comments, Search/Discover, and Story Tray with batched queries (zero N+1)
+  - [x] Automated unit, integration, and desktop + mobile Playwright E2E tests verify all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency cap, 24h expiry, reactions, chat reply snapshots, and fallback states

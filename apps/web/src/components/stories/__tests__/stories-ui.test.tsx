@@ -10,6 +10,7 @@ import {
   type StoryGroupDto,
   type StoryItemDto,
 } from '@/lib/story-types';
+import { StoryAvatar } from '../story-avatar';
 import { StoryCreatorDialog } from '../story-creator-dialog';
 import { StoryStateCard } from '../story-state-card';
 import { StoryTray } from '../story-tray';
@@ -657,5 +658,96 @@ describe('Stories UI — StoryTray, StoryCreatorDialog, StoryViewer & Fallbacks'
     fireEvent.click(screen.getByTestId('own-story-card'));
     expect(screen.getByTestId('own-story-heart-count')).toHaveTextContent('4');
     expect(screen.queryByTestId('story-interaction-footer')).toBeNull();
+  });
+
+  it('FEAT-004: StoryAvatar opens StoryViewer on click, transitions unseen -> seen, clears stale ring, and falls back to profile link when none', async () => {
+    const aliceStory = makeStory({
+      id: '01950000-0000-7000-8000-000000000701',
+      authorId: ALICE.id,
+      textContent: 'Opened from ringed avatar!',
+      hasViewed: false,
+    });
+    const aliceGroup: StoryGroupDto = {
+      author: ALICE,
+      isOwn: false,
+      hasUnseen: true,
+      latestStoryCreatedAt: aliceStory.createdAt,
+      stories: [aliceStory],
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === `/api/stories/users/${ALICE.username}`) {
+        return new Response(JSON.stringify({ group: aliceGroup }), { status: 200 });
+      }
+      if (url === `/api/stories/${aliceStory.id}/view` && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ storyId: aliceStory.id, viewed: true, viewedAt: new Date().toISOString() }),
+          { status: 200 },
+        );
+      }
+      if (url === `/api/stories/users/${BOB.username}`) {
+        return new Response(JSON.stringify({ group: null }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onRingChange = vi.fn();
+
+    render(
+      <div>
+        <StoryAvatar
+          user={{ ...ALICE, storyRing: 'unseen' }}
+          href={`/u/${ALICE.username}`}
+          interactive
+          testId="alice-ring-avatar"
+          onStoryRingChange={onRingChange}
+        />
+        <StoryAvatar
+          user={{ ...BOB, storyRing: 'unseen' }}
+          href={`/u/${BOB.username}`}
+          interactive
+          testId="bob-stale-avatar"
+        />
+        <StoryAvatar
+          user={{ ...CURRENT_USER, storyRing: 'none' }}
+          href={`/u/${CURRENT_USER.username}`}
+          interactive
+          testId="self-none-avatar"
+        />
+      </div>,
+    );
+
+    // 1. Alice has unseen ring button -> clicking fetches /api/stories/users/alice, opens StoryViewer, and transitions ring to 'seen'
+    const aliceBtn = screen.getByTestId('alice-ring-avatar');
+    expect(aliceBtn.tagName).toBe('BUTTON');
+    expect(aliceBtn.getAttribute('data-story-ring')).toBe('unseen');
+
+    fireEvent.click(aliceBtn);
+    expect(await screen.findByTestId('story-viewer')).toBeTruthy();
+    expect(screen.getByText('Opened from ringed avatar!')).toBeTruthy();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('alice-ring-avatar').getAttribute('data-story-ring')).toBe('seen');
+      expect(onRingChange).toHaveBeenCalledWith('seen');
+    });
+
+    // Close viewer
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+
+    // 2. Bob has stale ring (server returns group: null) -> clears ring to 'none' cleanly without opening viewer
+    fireEvent.click(screen.getByTestId('bob-stale-avatar'));
+    await waitFor(() => {
+      expect(screen.getByTestId('bob-stale-avatar').getAttribute('data-story-ring')).toBe('none');
+    });
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+
+    // 3. Current user with storyRing='none' renders plain profile Link (not a story button)
+    const selfAvatar = screen.getByTestId('self-none-avatar');
+    expect(selfAvatar.getAttribute('data-story-ring')).toBe('none');
+    expect(selfAvatar.closest('a')?.getAttribute('href')).toBe(`/u/${CURRENT_USER.username}`);
+    expect(selfAvatar.closest('button')).toBeNull();
   });
 });

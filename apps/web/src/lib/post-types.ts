@@ -1,10 +1,11 @@
-import type { PostVisibility } from '@repo/shared';
+import type { PostVisibility, StoryRingStatus } from '@repo/shared';
 
 export interface PostAuthorDto {
   id: string;
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface PostMediaDto {

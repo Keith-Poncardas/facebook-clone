@@ -52,6 +52,7 @@ import {
   type RemoveGroupMemberResultDto,
 } from './messaging-types';
 import { publishEvictEvent, publishMessageEvent, publishReadEvent } from './realtime-publisher';
+import { getStoryRingStatusMap } from './story-rings';
 
 export interface MessagingServiceDeps {
   db: Database;
@@ -194,6 +195,9 @@ async function hydrateConversations(
       .groupBy(messages.conversationId),
   ]);
 
+  const uniqueParticipantIds = Array.from(new Set(participantRows.map((row) => row.userId)));
+  const storyRingMap = await getStoryRingStatusMap(db, viewerId, uniqueParticipantIds);
+
   const participantsByConv = new Map<string, ConversationParticipantDto[]>();
   for (const row of participantRows) {
     const list = participantsByConv.get(row.conversationId) ?? [];
@@ -202,6 +206,7 @@ async function hydrateConversations(
       name: row.name,
       username: row.username,
       image: row.image,
+      storyRing: storyRingMap[row.userId] ?? 'none',
       role: row.role,
       joinedAt: row.joinedAt.toISOString(),
       lastReadAt: row.lastReadAt.toISOString(),
@@ -239,6 +244,7 @@ async function hydrateConversations(
           name: otherParticipant.name,
           username: otherParticipant.username,
           image: otherParticipant.image,
+          storyRing: otherParticipant.storyRing ?? 'none',
         }
       : null;
 

@@ -2,6 +2,7 @@ import {
   type NotificationFilter,
   type NotificationType,
   type RealtimeNotificationPayload,
+  type StoryRingStatus,
 } from '@repo/shared';
 
 export const UNREAD_NOTIFICATIONS_EVENT = 'socialbook:unread-notifications-updated' as const;
@@ -15,6 +16,7 @@ export interface NotificationActorDto {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface NotificationItemDto {

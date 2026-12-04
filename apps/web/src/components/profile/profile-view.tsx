@@ -1,3 +1,4 @@
+import type { StoryRingStatus } from '@repo/shared';
 import { ProfileTimeline } from '@/components/posts/profile-timeline';
 import { type PostComposerUser } from '@/components/posts/post-composer';
 import { ProfileSocialPanel } from '@/components/social/profile-social-panel';
@@ -10,6 +11,7 @@ export interface ProfileViewProps {
   isOwnProfile: boolean;
   isAuthenticated: boolean;
   initialRelationship?: ViewerRelationship | null;
+  initialStoryRingStatus?: StoryRingStatus;
   composerUser?: PostComposerUser | null;
   initialPosts?: PostDto[];
   initialNextCursor?: string | null;
@@ -20,6 +22,7 @@ export function ProfileView({
   isOwnProfile,
   isAuthenticated,
   initialRelationship = null,
+  initialStoryRingStatus = 'none',
   composerUser = null,
   initialPosts = [],
   initialNextCursor = null,
@@ -31,6 +34,7 @@ export function ProfileView({
         isOwnProfile={isOwnProfile}
         isAuthenticated={isAuthenticated}
         initialRelationship={initialRelationship}
+        initialStoryRingStatus={initialStoryRingStatus}
       />
 
       <ProfileTimeline

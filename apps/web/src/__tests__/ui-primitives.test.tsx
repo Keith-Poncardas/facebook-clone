@@ -27,12 +27,57 @@ describe('shadcn/ui primitives', () => {
     expect(getUserInitials('', 'grace_hopper')).toBe('GR');
     expect(getUserInitials(null, null)).toBe('?');
 
-    render(
+    const { container } = render(
       <Avatar>
         <AvatarFallback>{getUserInitials('Ada Lovelace', 'ada')}</AvatarFallback>
       </Avatar>,
     );
     expect(screen.getByText('AL')).toBeInTheDocument();
+    const defaultAvatar = container.querySelector('[data-slot="avatar"]');
+    expect(defaultAvatar).toHaveAttribute('data-story-ring', 'none');
+    expect(defaultAvatar).not.toHaveClass('ring-primary');
+  });
+
+  it('renders visibility-aware story ring variants on Avatar (unseen, seen, on-media, none)', () => {
+    render(
+      <div>
+        <Avatar storyRing="unseen" data-testid="avatar-unseen">
+          <AvatarFallback>UN</AvatarFallback>
+        </Avatar>
+        <Avatar storyRing="seen" data-testid="avatar-seen">
+          <AvatarFallback>SN</AvatarFallback>
+        </Avatar>
+        <Avatar storyRing="unseen" storyRingTone="on-media" data-testid="avatar-media-unseen">
+          <AvatarFallback>MU</AvatarFallback>
+        </Avatar>
+        <Avatar storyRing="seen" storyRingTone="on-media" data-testid="avatar-media-seen">
+          <AvatarFallback>MS</AvatarFallback>
+        </Avatar>
+        <Avatar storyRing="none" data-testid="avatar-none">
+          <AvatarFallback>NO</AvatarFallback>
+        </Avatar>
+      </div>,
+    );
+
+    const unseen = screen.getByTestId('avatar-unseen');
+    expect(unseen).toHaveAttribute('data-story-ring', 'unseen');
+    expect(unseen).toHaveClass('ring-2', 'ring-primary', 'ring-offset-background');
+
+    const seen = screen.getByTestId('avatar-seen');
+    expect(seen).toHaveAttribute('data-story-ring', 'seen');
+    expect(seen).toHaveClass('ring-2', 'ring-muted-foreground/45');
+
+    const mediaUnseen = screen.getByTestId('avatar-media-unseen');
+    expect(mediaUnseen).toHaveAttribute('data-story-ring', 'unseen');
+    expect(mediaUnseen).toHaveClass('ring-primary', 'ring-offset-black/40');
+
+    const mediaSeen = screen.getByTestId('avatar-media-seen');
+    expect(mediaSeen).toHaveAttribute('data-story-ring', 'seen');
+    expect(mediaSeen).toHaveClass('ring-white/50', 'ring-offset-black/40');
+
+    const none = screen.getByTestId('avatar-none');
+    expect(none).toHaveAttribute('data-story-ring', 'none');
+    expect(none).not.toHaveClass('ring-primary');
   });
 
   it('opens and closes Dialog (including right-side drawer variant) cleanly', () => {

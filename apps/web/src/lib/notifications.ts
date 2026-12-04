@@ -44,6 +44,7 @@ import {
 } from './notification-types';
 import { publishNotificationEvent } from './realtime-publisher';
 import { getAcceptedFriendIds } from './social-relationships';
+import { getStoryRingStatusMap } from './story-rings';
 
 export type NotificationRedisClientLike = Partial<
   Pick<BetterAuthRedisClientLike, 'get' | 'set' | 'del'>
@@ -510,7 +511,7 @@ export async function listNotifications(
     new Set(rows.map((row) => row.storyId).filter((id): id is string => typeof id === 'string')),
   );
 
-  const [actorRows, postRows, commentRows, storyRows] = await Promise.all([
+  const [actorRows, postRows, commentRows, storyRows, storyRingMap] = await Promise.all([
     deps.db
       .select(PUBLIC_USER_COLUMNS)
       .from(users)
@@ -548,6 +549,7 @@ export async function listNotifications(
           .from(stories)
           .where(inArray(stories.id, distinctStoryIds))
       : Promise.resolve([]),
+    getStoryRingStatusMap(deps.db, viewerId, distinctActorIds),
   ]);
 
   const normalizedViewer = normalizeId(viewerId);
@@ -565,6 +567,7 @@ export async function listNotifications(
       name: row.name,
       username: row.username,
       image: row.image,
+      storyRing: storyRingMap[row.id] ?? 'none',
     });
   }
 

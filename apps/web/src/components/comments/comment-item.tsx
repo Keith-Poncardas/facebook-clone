@@ -13,6 +13,7 @@ import {
   ThumbsUp,
   Trash2,
 } from 'lucide-react';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -302,19 +303,15 @@ export function CommentItem({
       ) : (
         <div className="flex min-w-0 items-start gap-2">
           {comment.author ? (
-            <Link
+            <StoryAvatar
+              user={comment.author}
               href={`/u/${comment.author.username}`}
-              className="mt-0.5 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Avatar className={comment.depth === 1 ? 'size-8' : 'size-7'}>
-                {comment.author.image ? (
-                  <AvatarImage src={comment.author.image} alt={comment.author.name} />
-                ) : null}
-                <AvatarFallback className="text-[11px]">
-                  {getUserInitials(comment.author.name, comment.author.username)}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
+              interactive
+              className="mt-0.5"
+              avatarClassName={comment.depth === 1 ? 'size-8' : 'size-7'}
+              fallbackClassName="text-[11px]"
+              testId={`comment-avatar-${comment.id}`}
+            />
           ) : null}
 
           <div className="min-w-0 flex-1">

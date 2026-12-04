@@ -180,7 +180,11 @@ export function ConversationList({
                   >
                     <span className="relative shrink-0">
                       {isDirect ? (
-                        <Avatar className="size-12">
+                        <Avatar
+                          className="size-12"
+                          storyRing={directOther?.storyRing ?? 'none'}
+                          data-testid={`conversation-avatar-${conv.id}`}
+                        >
                           {directOther?.image ? (
                             <AvatarImage src={directOther.image} alt={conv.displayName} />
                           ) : null}
@@ -200,7 +204,7 @@ export function ConversationList({
                           data-status={directOnline ? 'online' : 'offline'}
                           aria-label={directOnline ? 'Online' : 'Offline'}
                           className={cn(
-                            'absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-card',
+                            'absolute bottom-0 right-0 z-10 size-3 rounded-full ring-2 ring-card',
                             directOnline ? 'bg-emerald-500' : 'bg-muted-foreground/40',
                           )}
                         />

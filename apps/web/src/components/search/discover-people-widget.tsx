@@ -3,10 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RelationshipActions } from '@/components/social/relationship-actions';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getUserInitials } from '@/lib/initials';
 import { type DiscoverPeopleResponse, type DiscoverPersonItem } from '@/lib/search-types';
 import { type ViewerRelationship } from '@/lib/social-relationships';
 
@@ -107,24 +106,20 @@ export function DiscoverPeopleWidget({
         ) : (
           <ul className="space-y-1.5">
             {items.map((item) => {
-              const initials = getUserInitials(item.user.name, item.user.username);
               return (
                 <li
                   key={item.user.id}
                   data-testid={`discover-widget-item-${item.user.username}`}
                   className="-mx-1.5 flex items-start gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-accent/40"
                 >
-                  <Link
+                  <StoryAvatar
+                    user={item.user}
                     href={`/u/${encodeURIComponent(item.user.username)}`}
-                    className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Avatar className="size-9 border border-border/70">
-                      {item.user.image ? (
-                        <AvatarImage src={item.user.image} alt={item.user.name} />
-                      ) : null}
-                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-                    </Avatar>
-                  </Link>
+                    interactive
+                    avatarClassName="size-9 border border-border/70"
+                    fallbackClassName="text-xs"
+                    testId={`discover-avatar-${item.user.username}`}
+                  />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <Link
                       href={`/u/${encodeURIComponent(item.user.username)}`}

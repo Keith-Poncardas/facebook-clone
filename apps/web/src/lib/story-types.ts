@@ -1,11 +1,12 @@
 import {
   type StoryBackground,
+  type StoryRingStatus,
   type StoryType,
   type StoryVisibility,
 } from '@repo/shared';
 import { type MessageDto } from './messaging-types';
 
-export type StoryRingStatus = 'none' | 'unseen' | 'seen';
+export type { StoryRingStatus };
 
 export interface StoryAuthorDto {
   id: string;

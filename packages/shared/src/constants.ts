@@ -81,6 +81,9 @@ export type StoryVisibility = (typeof STORY_VISIBILITIES)[number];
 export const STORY_BACKGROUNDS = ['OCEAN_BLUE', 'SUNSET_CORAL', 'MIDNIGHT_SLATE'] as const;
 export type StoryBackground = (typeof STORY_BACKGROUNDS)[number];
 
+export const STORY_RING_STATUSES = ['none', 'unseen', 'seen'] as const;
+export type StoryRingStatus = (typeof STORY_RING_STATUSES)[number];
+
 export const POST_VISIBILITIES = ['PUBLIC', 'FRIENDS', 'ONLY_ME'] as const;
 export type PostVisibility = (typeof POST_VISIBILITIES)[number];
 

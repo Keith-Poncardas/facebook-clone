@@ -696,7 +696,7 @@ export function NotificationsView({
                     className="flex min-w-0 flex-1 items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="relative mt-0.5 shrink-0">
-                      <Avatar className="size-11">
+                      <Avatar className="size-11" storyRing={item.actor.storyRing ?? 'none'}>
                         {item.actor.image ? (
                           <AvatarImage src={item.actor.image} alt={item.actor.name} />
                         ) : null}

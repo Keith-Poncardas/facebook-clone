@@ -3,6 +3,7 @@ import {
   type MessageStorySnapshotDto,
   type MessageStorySnapshotStatus,
   type ParticipantRole,
+  type StoryRingStatus,
   uuidSchema,
 } from '@repo/shared';
 
@@ -57,6 +58,7 @@ export interface MessageSenderDto {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface ConversationParticipantDto {
@@ -64,6 +66,7 @@ export interface ConversationParticipantDto {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
   role: ParticipantRole;
   joinedAt: string;
   lastReadAt: string;

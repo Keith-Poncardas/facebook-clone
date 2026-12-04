@@ -627,7 +627,7 @@ phases:
 - id: PHASE-7
   title: Stories (My Day), Chat Snapshots & Story Indicators
   milestone: Deliver Stories (My Day), Chat Snapshots & Story Indicators specifications.
-  status: IN PROGRESS
+  status: IMPLEMENTED
   specs:
   - id: FEAT-001
     kind: feature
@@ -717,7 +717,7 @@ phases:
     - FEAT-001
     - FEAT-002
     - FEAT-003
-    status: PLANNED
+    status: IMPLEMENTED
     acceptance_criteria:
     - Avatar story ring appears blue/primary for >=1 accessible unseen active story,
       muted/gray when all accessible active stories are viewed, and absent when no
@@ -728,3 +728,5 @@ phases:
     - Automated unit, integration, and desktop + mobile Playwright E2E tests verify
       all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency
       cap, 24h expiry, reactions, chat reply snapshots, and fallback states
+    started_at: '2026-12-04T04:59:36Z'
+    completed_at: '2026-12-04T05:57:13Z'
