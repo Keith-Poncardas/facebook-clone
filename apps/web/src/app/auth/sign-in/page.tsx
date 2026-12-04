@@ -28,7 +28,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
     ? params.callbackUrl[0]
     : params.callbackUrl;
   const rawDeleted = Array.isArray(params.deleted) ? params.deleted[0] : params.deleted;
-  const callbackUrl = sanitizeCallbackUrl(rawCallback, '/feed');
+  const callbackUrl = sanitizeCallbackUrl(rawCallback, '/');
 
   const session = await getServerSession();
   if (session) {

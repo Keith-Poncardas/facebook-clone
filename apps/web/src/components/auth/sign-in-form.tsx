@@ -30,7 +30,7 @@ interface FieldErrors {
 }
 
 export function SignInForm({
-  callbackUrl = '/feed',
+  callbackUrl = '/',
   googleEnabled = false,
   accountDeleted = false,
 }: SignInFormProps) {

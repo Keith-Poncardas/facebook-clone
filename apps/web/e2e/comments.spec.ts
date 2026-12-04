@@ -36,7 +36,7 @@ test.describe('Nested Comments, Likes, Soft-Delete & Subtree Reply-Locking E2E (
       await targetPage.getByLabel('Email').fill(`${username}@private-e2e.example.com`);
       await targetPage.getByLabel('Password').fill(password);
       await targetPage.getByRole('button', { name: /create account/i }).click();
-      await expect(targetPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(targetPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
     }
 
     // 1. Register Alice (post author) and Bob (commenter) in isolated sessions

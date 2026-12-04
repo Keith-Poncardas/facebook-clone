@@ -3,6 +3,7 @@ import type { Logger } from '@repo/shared/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { metadata as signInMetadata } from '@/app/auth/sign-in/page';
 import { metadata as signUpMetadata } from '@/app/auth/sign-up/page';
+import { metadata as homeMetadata } from '@/app/page';
 import { metadata as feedMetadata } from '@/app/feed/page';
 import { metadata as friendsMetadata } from '@/app/friends/page';
 import { metadata as messagesMetadata } from '@/app/messages/page';
@@ -15,7 +16,6 @@ import type { PostDto } from '@/lib/post-types';
 import type { PublicUserProfile } from '@/lib/profiles';
 import {
   buildCanonicalUrl,
-  buildHomeMetadata,
   buildPostMetadata,
   buildProfileMetadata,
   buildRobotsConfig,
@@ -193,8 +193,8 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
     });
   });
 
-  describe('buildRootMetadata & buildHomeMetadata', () => {
-    it('sets metadataBase, title template, Open Graph, Twitter, and indexable home canonical', () => {
+  describe('buildRootMetadata', () => {
+    it('sets metadataBase, title template, Open Graph, and Twitter defaults', () => {
       const root = buildRootMetadata(`${SITE_URL}/`);
       expect(root.metadataBase?.toString()).toBe('https://socialbook.example.com/');
       expect(root.applicationName).toBe('SocialBook');
@@ -203,15 +203,6 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
         siteName: 'SocialBook',
       });
       expect(root.twitter).toMatchObject({ card: 'summary' });
-
-      const home = buildHomeMetadata(SITE_URL);
-      expect(home.alternates).toEqual({ canonical: '/' });
-      expect(home.robots).toEqual(INDEX_FOLLOW_ROBOTS);
-      expect(home.openGraph).toMatchObject({
-        type: 'website',
-        url: 'https://socialbook.example.com/',
-        siteName: 'SocialBook',
-      });
     });
   });
 
@@ -438,6 +429,7 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
   describe('Private & Auth route noindex enforcement', () => {
     it('ensures every authenticated and auth route exports noindex, nofollow and suppresses OG/Twitter', () => {
       const privatePages = [
+        { name: '/', meta: homeMetadata },
         { name: '/feed', meta: feedMetadata },
         { name: '/friends', meta: friendsMetadata },
         { name: '/messages', meta: messagesMetadata },
@@ -490,7 +482,7 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
   });
 
   describe('buildSitemapEntries', () => {
-    it('lists homepage, public profiles, and PUBLIC posts with normalized URLs and latest timestamps', async () => {
+    it('lists public profiles and PUBLIC posts only (excluding authenticated root /) with normalized URLs', async () => {
       const userTime = new Date('2026-06-02T12:00:00.000Z');
       const postTime = new Date('2026-06-03T15:30:00.000Z');
       const { db, limitCalls } = createMockSitemapDb({
@@ -508,12 +500,6 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
       expect(limitCalls).toEqual([500, 750]);
       expect(entries).toEqual([
         {
-          url: 'https://socialbook.example.com/',
-          lastModified: postTime,
-          changeFrequency: 'daily',
-          priority: 1,
-        },
-        {
           url: 'https://socialbook.example.com/u/alice_dev',
           lastModified: userTime,
           changeFrequency: 'weekly',
@@ -528,23 +514,14 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
       ]);
     });
 
-    it('returns homepage entry when database has no users or public posts', async () => {
-      const fixedNow = new Date('2026-06-04T00:00:00.000Z');
+    it('returns empty sitemap when database has no users or public posts', async () => {
       const { db } = createMockSitemapDb({ userRows: [], postRows: [] });
 
-      const entries = await buildSitemapEntries({ db, siteUrl: SITE_URL, now: fixedNow });
-      expect(entries).toEqual([
-        {
-          url: 'https://socialbook.example.com/',
-          lastModified: fixedNow,
-          changeFrequency: 'daily',
-          priority: 1,
-        },
-      ]);
+      const entries = await buildSitemapEntries({ db, siteUrl: SITE_URL });
+      expect(entries).toEqual([]);
     });
 
-    it('degrades safely to homepage entry on DB failure without leaking internal errors', async () => {
-      const fixedNow = new Date('2026-06-04T00:00:00.000Z');
+    it('degrades safely to empty sitemap on DB failure without leaking internal errors', async () => {
       const warn = vi.fn();
       const logger = {
         debug: vi.fn(),
@@ -557,19 +534,11 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
       const entries = await buildSitemapEntries({
         db,
         siteUrl: SITE_URL,
-        now: fixedNow,
         logger,
       });
 
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(entries).toEqual([
-        {
-          url: 'https://socialbook.example.com/',
-          lastModified: fixedNow,
-          changeFrequency: 'daily',
-          priority: 1,
-        },
-      ]);
+      expect(entries).toEqual([]);
     });
   });
 });

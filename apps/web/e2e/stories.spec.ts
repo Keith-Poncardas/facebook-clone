@@ -50,7 +50,7 @@ async function registerUser(
   await targetPage.getByLabel('Email').fill(`${username}@stories-e2e.example.com`);
   await targetPage.getByLabel('Password').fill(password);
   await targetPage.getByRole('button', { name: /create account/i }).click();
-  await expect(targetPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+  await expect(targetPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 }
 
 test.describe('Stories (My Day), Visibility Rings, Reactions & Chat Snapshots E2E (FEAT-004)', () => {
@@ -401,7 +401,7 @@ test.describe('Stories (My Day), Visibility Rings, Reactions & Chat Snapshots E2
         'data-story-ring',
         'none',
       );
-      await bobPage.goto('/feed', { waitUntil: 'load' });
+      await bobPage.goto('/', { waitUntil: 'load' });
       await expect(bobPage.getByTestId(`story-card-${aliceUsername}`)).toHaveCount(0);
 
       // Non-friend Carol CANNOT access Alice's PRIVATE story (403) and sees NO ring
@@ -506,7 +506,7 @@ test.describe('Stories (My Day), Visibility Rings, Reactions & Chat Snapshots E2
       // Bob replies directly -> auto-creates 1-on-1 Messenger DM with native clickable snapshot
       // + STORY_REPLY notification, and BOTH Bob & Alice verify Messenger rings & clickable snapshots!
       // =========================================================================
-      await bobPage.goto('/feed', { waitUntil: 'load' });
+      await bobPage.goto('/', { waitUntil: 'load' });
       await expect(bobPage.getByTestId(`story-card-${aliceUsername}`)).toBeVisible({
         timeout: 15_000,
       });

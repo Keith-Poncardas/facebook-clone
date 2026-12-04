@@ -1,8 +1,8 @@
 ---
 artifact: project-context
 status: approved
-version: 6
-updated_at: '2026-12-03T17:46:52Z'
+version: 7
+updated_at: '2026-12-04T07:22:19Z'
 ---
 
 # Project Context
@@ -144,8 +144,8 @@ The platform emphasizes security by design, purpose-built mobile-first and deskt
 
 ### 4.12 SEO Optimization
 - Server-rendered public profile pages (`/u/[username]`) and `PUBLIC` post detail pages (`/posts/[id]`) with dynamic `<title>`, meta descriptions, Open Graph metadata, semantic HTML, and canonical URLs.
-- Dynamic `robots.txt` (blocking `/feed`, `/messages`, `/notifications`, `/settings`, `/api`, `/auth`) and dynamic `sitemap.xml` (indexing public profiles and `PUBLIC` posts only).
-- Authenticated-only routes and non-public content emit `noindex, nofollow` and enforce server-side auth guards so private data is never exposed to crawlers.
+- Dynamic `robots.txt` (keeping `Allow: /` so crawlers can discover `/u/*` and `/posts/*`, while blocking private/auth/legacy paths `/feed`, `/friends`, `/messages`, `/notifications`, `/search`, `/settings`, `/stories`, `/api`, `/auth`) and dynamic `sitemap.xml` (indexing public profiles and `PUBLIC` posts only; `/` is excluded as an authenticated-only Newsfeed route).
+- Authenticated-only routes (including the root Newsfeed at `/`, which redirects unauthenticated visitors to `/auth/sign-in`, with legacy `/feed` issuing a `308` permanent redirect to `/`) and non-public content emit `noindex, nofollow` and enforce server-side auth guards so private data is never exposed to crawlers.
 
 ### 4.13 Stories (My Day)
 - **Visual Reference:** Follows the developer-supplied Facebook Stories layout archived at `docs/design/references/stories-my-day-reference.jpg`, adapted to SocialBook's Tailwind CSS v4 + `shadcn/ui` Light/Dark design system.

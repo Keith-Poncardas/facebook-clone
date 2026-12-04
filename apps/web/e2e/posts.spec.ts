@@ -33,7 +33,7 @@ test.describe('Posts CRUD, Visibility & Detail Page E2E (P3-S2)', () => {
     await page.getByLabel('Email').fill(aliceEmail);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL(/\/feed/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
     // 2. Alice publishes a PUBLIC post from her own profile timeline
     await page.goto(`/u/${aliceUsername}`, { waitUntil: 'load' });
@@ -124,7 +124,7 @@ test.describe('Posts CRUD, Visibility & Detail Page E2E (P3-S2)', () => {
       await bobPage.getByLabel('Email').fill(bobEmail);
       await bobPage.getByLabel('Password').fill(password);
       await bobPage.getByRole('button', { name: /create account/i }).click();
-      await expect(bobPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(bobPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
       // Before becoming friends: Bob sees PUBLIC only
       await bobPage.goto(`/u/${aliceUsername}`, { waitUntil: 'load' });

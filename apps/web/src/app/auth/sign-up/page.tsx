@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function SignUpPage() {
   const session = await getServerSession();
   if (session) {
-    redirect('/feed');
+    redirect('/');
   }
 
   return (

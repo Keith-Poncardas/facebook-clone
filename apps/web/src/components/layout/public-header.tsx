@@ -12,6 +12,7 @@ export function PublicHeader() {
       >
         <Link
           href="/"
+          prefetch={false}
           className="inline-flex min-h-11 items-center gap-2 rounded-md px-1 font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">

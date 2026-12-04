@@ -32,7 +32,7 @@ test.describe('Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robot
     await page.getByLabel('Email').fill(aliceEmail);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL(/\/feed/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
     const profilePatchRes = await page.request.patch('/api/me/profile', {
       headers: { Origin: baseURL ?? 'http://127.0.0.1:3100' },
@@ -108,21 +108,20 @@ test.describe('Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robot
       expect(sitemapXml).not.toContain(friendsPostId);
       expect(sitemapXml).not.toContain(onlyMePostId);
       expect(sitemapXml).not.toContain(aliceEmail);
+      const normalizedBaseUrl = (baseURL ?? 'http://127.0.0.1:3100').replace(/\/+$/, '');
+      expect(sitemapXml).not.toContain(`<loc>${normalizedBaseUrl}/</loc>`);
       expect(sitemapXml).not.toContain('/feed</loc>');
       expect(sitemapXml).not.toContain('/messages</loc>');
       expect(sitemapXml).not.toContain('/notifications</loc>');
       expect(sitemapXml).not.toContain('/settings</loc>');
 
-      // 4c. Public Homepage (/)
-      const homeRes = await crawlerPage.goto('/', { waitUntil: 'load' });
-      expect(homeRes?.status()).toBe(200);
-      await expect(crawlerPage).toHaveTitle(/SocialBook/);
-      await expect(crawlerPage.locator('meta[name="description"]')).toHaveAttribute('content', /SocialBook/i);
-      await expect(crawlerPage.locator('meta[property="og:title"]')).toHaveAttribute('content', /SocialBook/i);
-      await expect(crawlerPage.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https?:\/\/.+\/?$/);
-      await expect(crawlerPage.locator('meta[name="robots"]')).toHaveAttribute('content', /index,\s*follow/i);
-      await expect(crawlerPage.locator('header nav')).toBeVisible();
-      await expect(crawlerPage.locator('main h1')).toBeVisible();
+      // 4c. Authenticated-only Root Newsfeed (/) redirects unauthenticated crawlers cleanly to /auth/sign-in
+      await crawlerPage.goto('/', { waitUntil: 'load' });
+      await expect(crawlerPage).toHaveURL(/\/auth\/sign-in$/);
+      await expect(crawlerPage.locator('meta[name="robots"]')).toHaveAttribute(
+        'content',
+        /noindex,\s*nofollow/i,
+      );
 
       // 4d. Public Profile (/u/[username]) including mixed-case canonicalization & zero email leak
       const profileSsrRes = await crawlerContext.request.get(`${baseURL}/u/${aliceUsername.toUpperCase()}`);
@@ -208,7 +207,7 @@ test.describe('Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robot
       }
 
       // 4h. Authenticated-only routes redirect crawlers to sign-in
-      for (const protectedPath of ['/feed', '/messages', '/notifications', '/settings']) {
+      for (const protectedPath of ['/', '/feed', '/messages', '/notifications', '/settings']) {
         await crawlerPage.goto(protectedPath, { waitUntil: 'load' });
         await expect(crawlerPage).toHaveURL(/\/auth\/sign-in/);
       }

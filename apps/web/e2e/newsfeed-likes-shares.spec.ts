@@ -38,7 +38,7 @@ test.describe('Newsfeed, Likes & In-App Shares E2E (P3-S3)', () => {
       await targetPage.getByLabel('Email').fill(`${username}@example.com`);
       await targetPage.getByLabel('Password').fill(password);
       await targetPage.getByRole('button', { name: /create account/i }).click();
-      await expect(targetPage).toHaveURL(/\/feed/, { timeout: 15_000 });
+      await expect(targetPage).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
     }
 
     // 1. Register Alice (viewer) on primary page
@@ -121,8 +121,8 @@ test.describe('Newsfeed, Likes & In-App Shares E2E (P3-S3)', () => {
         data: { content: carolFriendsText, visibility: 'FRIENDS', mediaAssetIds: [] },
       });
 
-      // 3. Alice visits /feed and verifies exact visibility composition
-      await page.goto('/feed', { waitUntil: 'load' });
+      // 3. Alice visits / (Newsfeed) and verifies exact visibility composition
+      await page.goto('/', { waitUntil: 'load' });
       await expect(page.locator('p', { hasText: bobPublicText })).toBeVisible({ timeout: 10_000 });
       await expect(page.locator('p', { hasText: bobFriendsText })).toBeVisible();
       await expect(page.locator('p', { hasText: carolPublicText })).toBeVisible();

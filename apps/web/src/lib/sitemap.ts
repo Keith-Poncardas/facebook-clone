@@ -13,23 +13,7 @@ export interface BuildSitemapDeps {
   siteUrl?: string;
   maxUsers?: number;
   maxPosts?: number;
-  now?: Date;
   logger?: Logger;
-}
-
-function resolveLatestTimestamp(candidates: readonly (Date | undefined)[], fallback: Date): Date {
-  let latest: Date | null = null;
-
-  for (const candidate of candidates) {
-    if (!candidate || Number.isNaN(candidate.getTime())) {
-      continue;
-    }
-    if (!latest || candidate.getTime() > latest.getTime()) {
-      latest = candidate;
-    }
-  }
-
-  return latest ?? fallback;
 }
 
 /**
@@ -38,7 +22,8 @@ function resolveLatestTimestamp(candidates: readonly (Date | undefined)[], fallb
  * - Public posts only (`posts.id`, `posts.updated_at` WHERE `visibility = 'PUBLIC'`
  *   via partial index `posts_public_updated_at_idx`)
  *
- * Strictly excludes `FRIENDS`/`ONLY_ME` posts, auth/private routes, and private user columns.
+ * Strictly excludes the authenticated-only root Newsfeed (`/`), `FRIENDS`/`ONLY_ME` posts,
+ * auth/private routes, and private user columns.
  */
 export async function buildSitemapEntries(
   deps: BuildSitemapDeps = {},
@@ -49,7 +34,6 @@ export async function buildSitemapEntries(
     0,
     Math.min(deps.maxPosts ?? SITEMAP_MAX_PUBLIC_POSTS, SITEMAP_MAX_PUBLIC_POSTS),
   );
-  const now = deps.now ?? new Date();
   const logger = deps.logger ?? createLogger('sitemap');
 
   try {
@@ -79,19 +63,7 @@ export async function buildSitemapEntries(
         : Promise.resolve([]),
     ]);
 
-    const latestModified = resolveLatestTimestamp(
-      [userRows[0]?.updatedAt, postRows[0]?.updatedAt],
-      now,
-    );
-
-    const entries: MetadataRoute.Sitemap = [
-      {
-        url: buildCanonicalUrl('/', siteUrl),
-        lastModified: latestModified,
-        changeFrequency: 'daily',
-        priority: 1,
-      },
-    ];
+    const entries: MetadataRoute.Sitemap = [];
 
     for (const user of userRows) {
       const normalizedUsername = user.username.trim().toLowerCase();
@@ -118,16 +90,9 @@ export async function buildSitemapEntries(
 
     return entries;
   } catch (error) {
-    logger.warn('Failed to load sitemap entries from PostgreSQL; degrading to homepage entry', {
+    logger.warn('Failed to load sitemap entries from PostgreSQL; degrading to empty sitemap', {
       error,
     });
-    return [
-      {
-        url: buildCanonicalUrl('/', siteUrl),
-        lastModified: now,
-        changeFrequency: 'daily',
-        priority: 1,
-      },
-    ];
+    return [];
   }
 }

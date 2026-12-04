@@ -3,11 +3,11 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 21/21 specifications implemented (100%)
+- **Progress:** 22/22 specifications implemented (100%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 21 |
+| IMPLEMENTED | 22 |
 | IN PROGRESS | 0 |
 | PLANNED | 0 |
 | BLOCKED | 0 |
@@ -50,6 +50,9 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IMPLEM
     [IMPLEMENTED] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
     [IMPLEMENTED] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
     [IMPLEMENTED] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
+
+FIXES — Bug Fixes & Maintenance  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FIX-001 — Remove Development Landing Page and Serve Newsfeed at Root Route
 
 ```
 
@@ -273,3 +276,11 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IMPLEM
   - [x] Avatar story ring appears blue/primary for >=1 accessible unseen active story, muted/gray when all accessible active stories are viewed, and absent when no accessible active story exists or viewer is unauthenticated
   - [x] Story rings strictly enforce PUBLIC vs PRIVATE visibility across Messenger, Profiles, Feed/Posts/Comments, Search/Discover, and Story Tray with batched queries (zero N+1)
   - [x] Automated unit, integration, and desktop + mobile Playwright E2E tests verify all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency cap, 24h expiry, reactions, chat reply snapshots, and fallback states
+
+### FIXES — Bug Fixes & Maintenance (`IMPLEMENTED`)
+**Milestone:** Verified bug fixes and regression safeguards.
+
+#### `[IMPLEMENTED]` `[FIX]` FIX-001: Remove Development Landing Page and Serve Newsfeed at Root Route
+- **Objective:** Root / renders obsolete static landing page instead of authenticated Newsfeed or unauthenticated sign-in redirect -> apps/web/src/app/page.tsx serves dev landing card while Newsfeed lives at /feed and guards/links default to /feed
+- **Depends on:** None
+- **Completed at:** `2026-12-04T07:39:40Z`

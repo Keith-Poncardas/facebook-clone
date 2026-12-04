@@ -1,55 +1,65 @@
-import { APP_NAME } from '@repo/shared';
-import { LogIn, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { getDb } from '@repo/db';
+import { LIMITS } from '@repo/shared';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { PublicHeader } from '@/components/layout/public-header';
-import { Button } from '@/components/ui/button';
-import { buildHomeMetadata } from '@/lib/seo';
+import { AppShell } from '@/components/layout/app-shell';
+import { NewsfeedView } from '@/components/posts/newsfeed-view';
+import { requirePageSession } from '@/lib/auth-guards';
+import { getUnreadMessagesCount } from '@/lib/messaging';
+import { getServerUnreadNotificationsCount } from '@/lib/notifications';
+import { listNewsfeedPosts } from '@/lib/posts';
+import { listDiscoverPeople } from '@/lib/search';
+import { NOINDEX_ROBOTS } from '@/lib/seo';
+import { listStoryFeed } from '@/lib/stories';
 
-export const metadata: Metadata = buildHomeMetadata();
+export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
+export const metadata: Metadata = {
+  title: 'Newsfeed',
+  robots: NOINDEX_ROBOTS,
+  openGraph: null,
+  twitter: null,
+};
+
+export default async function HomePage() {
+  const active = await requirePageSession('/');
+  const shellUser = {
+    id: active.user.id,
+    name: active.user.name,
+    username: active.user.username,
+    image: active.user.image,
+    themePreference: active.user.themePreference,
+  };
+
+  const db = getDb();
+  const [
+    initialFeed,
+    initialStoryFeed,
+    initialDiscover,
+    unreadMessagesCount,
+    unreadNotificationsCount,
+  ] = await Promise.all([
+    listNewsfeedPosts({ db }, active.user.id, {
+      limit: LIMITS.DEFAULT_PAGE_SIZE,
+    }),
+    listStoryFeed({ db }, active.user.id),
+    listDiscoverPeople({ db }, active.user.id, { limit: 5 }),
+    getUnreadMessagesCount(db, active.user.id),
+    getServerUnreadNotificationsCount(db, active.user.id),
+  ]);
+
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip">
-      <PublicHeader />
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
-        <section className="w-full rounded-xl border bg-card p-6 text-card-foreground shadow-sm sm:p-10">
-          <div className="flex items-center gap-2 text-primary">
-            <Users className="size-6 shrink-0" aria-hidden="true" />
-            <span className="text-sm font-semibold tracking-wide uppercase">
-              Social Platform
-            </span>
-          </div>
-
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{APP_NAME}</h1>
-
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-            Connect with friends, follow creators, share moments, and chat in real time. Sign in or
-            create an account to get started.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg" className="h-11">
-              <Link href="/auth/sign-in">
-                <LogIn aria-hidden="true" />
-                Sign In
-              </Link>
-            </Button>
-            <Button asChild variant="secondary" size="lg" className="h-11">
-              <Link href="/auth/sign-up">
-                <UserPlus aria-hidden="true" />
-                Create Account
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="h-11">
-              <Link href="/api/health" prefetch={false}>
-                <ShieldCheck aria-hidden="true" />
-                Check API Health
-              </Link>
-            </Button>
-          </div>
-        </section>
-      </main>
-    </div>
+    <AppShell
+      user={shellUser}
+      initialDiscoverPeople={initialDiscover.items}
+      unreadMessagesCount={unreadMessagesCount}
+      unreadNotificationsCount={unreadNotificationsCount}
+    >
+      <NewsfeedView
+        user={shellUser}
+        initialPosts={initialFeed.items}
+        initialNextCursor={initialFeed.nextCursor}
+        initialStoryFeed={initialStoryFeed}
+      />
+    </AppShell>
   );
 }

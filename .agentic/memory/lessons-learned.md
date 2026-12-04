@@ -20,3 +20,10 @@
 - **Date:** 2026-12-03
 
 Better Auth 1.7 auto-enables its built-in rate limiter (max 3/10s with X-Retry-After) in NODE_ENV=production even though it is off in development/test. Set rateLimit: { enabled: false } in createAuth so apps/web's Redis sliding-window limiter in auth-route-handler.ts remains the single authoritative limiter returning standard Retry-After headers across dev, test, and prod.
+
+## FIX-001: Keep Root Route Aligned with Primary App Entry & SEO Sitemap
+
+- **Date:** 2026-12-04
+- **Tags:** bugfix
+
+Early foundation scaffolding left an unauthenticated static landing page at / while the Newsfeed lived at /feed and all auth redirects/nav links targeted /feed. Moving Newsfeed to /, permanently redirecting legacy /feed (308 -> /), omitting redundant ?callbackUrl=%2F on root auth redirects, guarding exact root matching in isNavItemActive, adding prefetch={false} on PublicHeader's / link, and removing authenticated / from sitemap.xml eliminated the landing page leak while preserving public /u/* and /posts/* SEO and all auth/redirect guards.

@@ -24,7 +24,7 @@ export function StoryDeepLinkView({ initialGroup, initialStoryId }: StoryDeepLin
   );
 
   const handleClose = useCallback(() => {
-    router.push('/feed');
+    router.push('/');
   }, [router]);
 
   const handleStoryViewed = useCallback((storyId: string) => {

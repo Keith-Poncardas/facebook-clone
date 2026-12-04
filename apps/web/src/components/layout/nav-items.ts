@@ -22,7 +22,7 @@ export interface ShellNavItem {
 }
 
 export const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
-  { id: 'feed', label: 'Feed', href: '/feed', prefetch: false },
+  { id: 'feed', label: 'Feed', href: '/', prefetch: false },
   { id: 'friends', label: 'Friends', href: '/friends', prefetch: false },
   {
     id: 'messages',
@@ -48,6 +48,9 @@ export const SECONDARY_NAV_ITEMS: readonly ShellNavItem[] = [
 export function isNavItemActive(pathname: string | null | undefined, href: string): boolean {
   if (!pathname) {
     return false;
+  }
+  if (href === '/') {
+    return pathname === '/';
   }
   if (pathname === href) {
     return true;
