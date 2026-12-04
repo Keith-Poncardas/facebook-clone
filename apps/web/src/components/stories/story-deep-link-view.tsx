@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { type StoryGroupDto } from '@/lib/story-types';
+import { StoryInteractionFooter } from './story-interaction-footer';
 import { getInitialStoryIndex } from './story-preset-utils';
 import { StoryStateCard } from './story-state-card';
 import { StoryViewer } from './story-viewer';
@@ -64,6 +65,25 @@ export function StoryDeepLinkView({ initialGroup, initialStoryId }: StoryDeepLin
     [],
   );
 
+  const handleStoryHearted = useCallback(
+    (storyId: string, _authorId: string, hearted: boolean, heartCount: number) => {
+      setGroup((prev) => {
+        if (!prev) {
+          return null;
+        }
+        return {
+          ...prev,
+          stories: prev.stories.map((item) =>
+            item.id === storyId
+              ? { ...item, viewerHasHearted: hearted, heartCount: Math.max(0, heartCount) }
+              : item,
+          ),
+        };
+      });
+    },
+    [],
+  );
+
   if (!group || group.stories.length === 0) {
     return <StoryStateCard variant="unavailable" />;
   }
@@ -76,6 +96,15 @@ export function StoryDeepLinkView({ initialGroup, initialStoryId }: StoryDeepLin
       onClose={handleClose}
       onStoryViewed={handleStoryViewed}
       onStoryDeleted={handleStoryDeleted}
+      renderFooter={({ story, group: activeGroup, setPaused }) => (
+        <StoryInteractionFooter
+          key={story.id}
+          story={story}
+          author={activeGroup.author}
+          setPaused={setPaused}
+          onStoryHearted={handleStoryHearted}
+        />
+      )}
     />
   );
 }

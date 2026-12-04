@@ -674,7 +674,7 @@ export function NotificationsView({
           >
             {items.map((item) => {
               const actionText = formatNotificationActionText(item.type);
-              const excerpt = item.commentExcerpt ?? item.postExcerpt;
+              const excerpt = item.commentExcerpt ?? item.postExcerpt ?? item.storyExcerpt;
               const isMarking = Boolean(markingIds[item.id]);
 
               return (

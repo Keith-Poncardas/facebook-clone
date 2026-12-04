@@ -153,7 +153,13 @@ export function ConversationList({
                     : '';
 
               const previewText = conv.lastMessage
-                ? `${previewPrefix}${conv.lastMessage.body}`
+                ? conv.lastMessage.hasStorySnapshot
+                  ? conv.lastMessage.senderId === currentUserId
+                    ? `You replied to a story: ${conv.lastMessage.body}`
+                    : conv.type === 'GROUP'
+                      ? `${conv.lastMessage.senderDisplayName} replied to a story: ${conv.lastMessage.body}`
+                      : `Replied to your story: ${conv.lastMessage.body}`
+                  : `${previewPrefix}${conv.lastMessage.body}`
                 : isDirect
                   ? 'Start chatting...'
                   : `${conv.participantCount} members`;

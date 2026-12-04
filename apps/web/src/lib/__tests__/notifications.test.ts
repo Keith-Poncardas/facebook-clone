@@ -26,6 +26,9 @@ const BOB_ID = '0195b6c1-0000-7000-8000-000000000102';
 const POST_ID = '0195b6c1-0000-7000-8000-000000000201';
 const COMMENT_ID = '0195b6c1-0000-7000-8000-000000000301';
 const NOTIF_ID = '0195b6c1-0000-7000-8000-000000000401';
+const STORY_ID = '0195b6c1-0000-7000-8000-000000000501';
+const CONV_ID = '0195b6c1-0000-7000-8000-000000000601';
+const MSG_ID = '0195b6c1-0000-7000-8000-000000000701';
 
 const aliceSession = {
   user: {
@@ -78,6 +81,18 @@ describe('notification-types pure helpers', () => {
     expect(buildNotificationDedupKey({ type: 'COMMENT_REPLY', commentId: COMMENT_ID })).toBeNull();
     expect(buildNotificationDedupKey({ type: 'POST_SHARE', postId: POST_ID })).toBeNull();
     expect(buildNotificationDedupKey({ type: 'FRIEND_ACCEPT' })).toBeNull();
+    expect(
+      buildNotificationDedupKey({
+        type: 'STORY_HEART',
+        storyId: STORY_ID.toUpperCase(),
+      }),
+    ).toBe(`STORY_HEART:${STORY_ID}`);
+    expect(
+      buildNotificationDedupKey({
+        type: 'STORY_REPLY',
+        messageId: MSG_ID.toUpperCase(),
+      }),
+    ).toBe(`STORY_REPLY:${MSG_ID}`);
   });
 
   it('resolves deep-link hrefs accurately for all 8 notification types', () => {
@@ -208,6 +223,50 @@ describe('notification-types pure helpers', () => {
     });
     expect(dto.href).toBe(`/posts/${POST_ID}?comment=${COMMENT_ID}#comment-${COMMENT_ID}`);
     expect(dto.commentExcerpt).toBe('Great reply!');
+
+    // FEAT-003: STORY_HEART & STORY_REPLY deep-links and live realtime mapping
+    expect(formatNotificationActionText('STORY_HEART')).toBe('loved your story');
+    expect(formatNotificationActionText('STORY_REPLY')).toBe('replied to your story');
+
+    const heartDto = realtimePayloadToNotificationDto({
+      id: NOTIF_ID,
+      recipientId: ALICE_ID,
+      actorId: BOB_ID,
+      actorName: 'Bob Ross',
+      actorUsername: 'bob_ross',
+      actorImage: null,
+      type: 'STORY_HEART',
+      postId: null,
+      commentId: null,
+      storyId: STORY_ID,
+      conversationId: null,
+      storyExcerpt: 'My morning run',
+      isRead: false,
+      createdAt: '2026-12-04T04:00:00.000Z',
+    });
+    expect(heartDto.href).toBe(`/stories/${STORY_ID}`);
+    expect(heartDto.storyId).toBe(STORY_ID);
+    expect(heartDto.storyExcerpt).toBe('My morning run');
+
+    const replyDto = realtimePayloadToNotificationDto({
+      id: NOTIF_ID,
+      recipientId: ALICE_ID,
+      actorId: BOB_ID,
+      actorName: 'Bob Ross',
+      actorUsername: 'bob_ross',
+      actorImage: null,
+      type: 'STORY_REPLY',
+      postId: null,
+      commentId: null,
+      storyId: STORY_ID,
+      conversationId: CONV_ID,
+      storyExcerpt: 'Looks awesome!',
+      isRead: false,
+      createdAt: '2026-12-04T04:01:00.000Z',
+    });
+    expect(replyDto.href).toBe(`/messages?c=${CONV_ID}`);
+    expect(replyDto.conversationId).toBe(CONV_ID);
+    expect(replyDto.storyExcerpt).toBe('Looks awesome!');
   });
 });
 

@@ -23,8 +23,11 @@ export interface NotificationItemDto {
   actor: NotificationActorDto;
   postId: string | null;
   commentId: string | null;
+  storyId: string | null;
+  conversationId: string | null;
   postExcerpt: string | null;
   commentExcerpt: string | null;
+  storyExcerpt: string | null;
   href: string;
   isRead: boolean;
   readAt: string | null;
@@ -160,13 +163,18 @@ export function realtimePayloadToNotificationDto(
     },
     postId: payload.postId,
     commentId: payload.commentId,
+    storyId: payload.storyId ?? null,
+    conversationId: payload.conversationId ?? null,
     postExcerpt: payload.postExcerpt ?? null,
     commentExcerpt: payload.commentExcerpt ?? null,
+    storyExcerpt: payload.storyExcerpt ?? null,
     href: buildNotificationHref({
       type: payload.type,
       actorUsername,
       postId: payload.postId,
       commentId: payload.commentId,
+      storyId: payload.storyId ?? null,
+      conversationId: payload.conversationId ?? null,
     }),
     isRead: payload.isRead,
     readAt: null,

@@ -205,3 +205,51 @@ export function applyStoryDeletedToFeed(
     groups: sortOtherStoryGroups(remainingGroups),
   };
 }
+
+export function applyStoryHeartedToFeed(
+  feed: StoryFeedResponseDto,
+  storyId: string,
+  authorId: string,
+  hearted: boolean,
+  heartCount: number,
+): StoryFeedResponseDto {
+  const safeCount = Math.max(0, Math.floor(heartCount));
+
+  if (feed.ownGroup && feed.ownGroup.author.id === authorId) {
+    return {
+      ...feed,
+      ownGroup: {
+        ...feed.ownGroup,
+        stories: feed.ownGroup.stories.map((item) =>
+          item.id === storyId
+            ? { ...item, viewerHasHearted: hearted, heartCount: safeCount }
+            : item,
+        ),
+      },
+    };
+  }
+
+  let anyChanged = false;
+  const updatedGroups = feed.groups.map((group) => {
+    if (group.author.id !== authorId) {
+      return group;
+    }
+    const nextStories = group.stories.map((item) => {
+      if (item.id !== storyId) {
+        return item;
+      }
+      anyChanged = true;
+      return { ...item, viewerHasHearted: hearted, heartCount: safeCount };
+    });
+    return { ...group, stories: nextStories };
+  });
+
+  if (!anyChanged) {
+    return feed;
+  }
+
+  return {
+    ...feed,
+    groups: updatedGroups,
+  };
+}

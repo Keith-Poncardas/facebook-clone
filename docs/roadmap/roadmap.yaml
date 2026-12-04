@@ -690,7 +690,7 @@ phases:
     depends_on:
     - FEAT-001
     - FEAT-002
-    status: PLANNED
+    status: IMPLEMENTED
     acceptance_criteria:
     - Non-authors can toggle Heart reactions per story without duplicates and authors
       receive deduplicated real-time STORY_HEART notifications linking to /stories/[storyId]
@@ -701,6 +701,8 @@ phases:
       and can click it to open the original story when still active and permitted
     - Expired stories display Story expired and deleted or inaccessible stories display
       Story unavailable instead of broken previews
+    started_at: '2026-12-04T04:35:43Z'
+    completed_at: '2026-12-04T04:56:57Z'
   - id: FEAT-004
     kind: feature
     slug: visibility-aware-story-ring-avatar-indicators-stories-e2e-suite

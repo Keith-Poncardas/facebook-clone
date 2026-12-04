@@ -11,19 +11,21 @@ import {
   mediaAssets,
   messages,
   migrateDb,
+  notifications,
   sessions,
   stories,
   storyReactions,
   storyViews,
   users,
 } from '@repo/db';
-import { AppError } from '@repo/shared';
+import { AppError, type RealtimeMessageEvent, type RealtimeNotificationEvent } from '@repo/shared';
 import dotenv from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteUserAccountHybrid } from '@/lib/account-deletion';
 import { followUser } from '@/lib/follows';
 import { acceptFriendRequest, sendFriendRequest } from '@/lib/friendships';
-import { createOrGetDirectConversation } from '@/lib/messaging';
+import { createOrGetDirectConversation, listConversationMessages } from '@/lib/messaging';
+import { listNotifications } from '@/lib/notifications';
 import {
   createStory,
   deleteStory,
@@ -33,6 +35,8 @@ import {
   listStoryFeed,
   listStoryViews,
   recordStoryView,
+  replyToStory,
+  toggleStoryHeart,
 } from '@/lib/stories';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -444,5 +448,330 @@ describe('FEAT-001 Stories Data Model, Privacy, Concurrency, Expiry & Deletion (
       hasStorySnapshot: true,
       storyId: null,
     });
+  });
+
+  it('FEAT-003 AC-1 & AC-2: toggles Heart reactions without duplicates, blocks self/private/expired, and deduplicates STORY_HEART notifications', async () => {
+    const author = await seedUser('heart_author');
+    const fan = await seedUser('heart_fan');
+    const now = new Date('2026-12-04T06:00:00.000Z');
+
+    const { story: pubStory } = await createStory(
+      { db, now: () => now },
+      author.id,
+      {
+        type: 'TEXT',
+        visibility: 'PUBLIC',
+        textContent: 'Heart me!',
+        backgroundStyle: 'SUNSET_CORAL',
+      },
+    );
+    const { story: privStory } = await createStory(
+      { db, now: () => now },
+      author.id,
+      {
+        type: 'TEXT',
+        visibility: 'PRIVATE',
+        textContent: 'Private heart test',
+        backgroundStyle: 'MIDNIGHT_SLATE',
+      },
+    );
+
+    // Author cannot heart own story (403)
+    await expect(
+      toggleStoryHeart({ db, redis: null, now: () => now }, author.id, pubStory.id),
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    // Non-author cannot heart PRIVATE story (403 even if later expired)
+    await expect(
+      toggleStoryHeart({ db, redis: null, now: () => now }, fan.id, privStory.id),
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    const pushedNotifs: RealtimeNotificationEvent[] = [];
+    const publishNotification = vi.fn(async (event: RealtimeNotificationEvent) => {
+      pushedNotifs.push(event);
+      return true;
+    });
+
+    // 1. Toggle ON -> hearted: true, heartCount: 1, creates 1 STORY_HEART notification linking to /stories/[id]
+    const on1 = await toggleStoryHeart(
+      { db, redis: null, now: () => now, publishNotification },
+      fan.id,
+      pubStory.id,
+    );
+    expect(on1).toEqual({ storyId: pubStory.id, hearted: true, heartCount: 1 });
+    expect(pushedNotifs).toHaveLength(1);
+    expect(pushedNotifs[0]!.notification.type).toBe('STORY_HEART');
+    expect(pushedNotifs[0]!.notification.storyId).toBe(pubStory.id);
+
+    // 2. Toggle OFF -> hearted: false, heartCount: 0
+    const off1 = await toggleStoryHeart(
+      { db, redis: null, now: () => now, publishNotification },
+      fan.id,
+      pubStory.id,
+    );
+    expect(off1).toEqual({ storyId: pubStory.id, hearted: false, heartCount: 0 });
+
+    // 3. Toggle ON again -> heartCount: 1, zero duplicate STORY_HEART notifications
+    const on2 = await toggleStoryHeart(
+      { db, redis: null, now: () => now, publishNotification },
+      fan.id,
+      pubStory.id,
+    );
+    expect(on2).toEqual({ storyId: pubStory.id, hearted: true, heartCount: 1 });
+    expect(pushedNotifs).toHaveLength(1);
+
+    const storedNotifs = await listNotifications({ db, redis: null }, author.id);
+    const heartNotifs = storedNotifs.items.filter(
+      (n) => n.type === 'STORY_HEART' && n.storyId === pubStory.id,
+    );
+    expect(heartNotifs).toHaveLength(1);
+    expect(heartNotifs[0]!.href).toBe(`/stories/${pubStory.id}`);
+
+    // 4. Expired PUBLIC story -> 410 Gone; expired PRIVATE story -> still 403 Forbidden
+    const after25h = new Date(now.getTime() + 25 * 60 * 60 * 1000);
+    await expect(
+      toggleStoryHeart({ db, redis: null, now: () => after25h }, fan.id, pubStory.id),
+    ).rejects.toMatchObject({ statusCode: 410 });
+    await expect(
+      toggleStoryHeart({ db, redis: null, now: () => after25h }, fan.id, privStory.id),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('FEAT-003 AC-3..AC-6: sends story replies into existing 1-on-1 DM with retry idempotency, STORY_REPLY notifications, and deterministic available/expired/unavailable Messenger snapshots', async () => {
+    const author = await seedUser('reply_author');
+    const replier = await seedUser('reply_sender');
+    const now = new Date('2026-12-04T07:00:00.000Z');
+
+    const asset = await seedStoryMediaAsset(author.id, 'STORY_IMAGE');
+    const { story: imgStory } = await createStory(
+      { db, now: () => now },
+      author.id,
+      {
+        type: 'IMAGE',
+        visibility: 'PUBLIC',
+        mediaAssetId: asset.id,
+      },
+    );
+    const { story: textStory } = await createStory(
+      { db, now: () => now },
+      author.id,
+      {
+        type: 'TEXT',
+        visibility: 'PUBLIC',
+        textContent: 'Coffee time!',
+        backgroundStyle: 'OCEAN_BLUE',
+      },
+    );
+    const { story: privStory } = await createStory(
+      { db, now: () => now },
+      author.id,
+      {
+        type: 'TEXT',
+        visibility: 'PRIVATE',
+        textContent: 'Secret diary',
+        backgroundStyle: 'MIDNIGHT_SLATE',
+      },
+    );
+
+    const replierSender = {
+      id: replier.id,
+      name: 'reply_sender User',
+      username: replier.username,
+      image: null,
+    };
+
+    // Self-reply and PRIVATE story reply blocked with 403
+    await expect(
+      replyToStory(
+        { db, redis: null, now: () => now },
+        { id: author.id, name: 'reply_author User', username: author.username, image: null },
+        imgStory.id,
+        { body: 'Talking to myself' },
+      ),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(
+      replyToStory({ db, redis: null, now: () => now }, replierSender, privStory.id, {
+        body: 'Peeking',
+      }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    // In-memory fake Redis for retry idempotency verification
+    const kv = new Map<string, string>();
+    const fakeRedis = {
+      get: vi.fn(async (key: string) => kv.get(key) ?? null),
+      set: vi.fn(async (key: string, value: string) => {
+        kv.set(key, value);
+        return 'OK';
+      }),
+      del: vi.fn(async (key: string) => {
+        kv.delete(key);
+        return 1;
+      }),
+    };
+
+    const publishedMessages: RealtimeMessageEvent[] = [];
+    const publishedNotifs: RealtimeNotificationEvent[] = [];
+
+    // 1. First reply auto-creates 1-on-1 DIRECT conversation, pushes message + STORY_REPLY notification
+    const res1 = await replyToStory(
+      {
+        db,
+        redis: fakeRedis,
+        now: () => now,
+        publishMessage: async (ev) => {
+          publishedMessages.push(ev);
+          return true;
+        },
+        publishNotification: async (ev) => {
+          publishedNotifs.push(ev);
+          return true;
+        },
+      },
+      replierSender,
+      imgStory.id,
+      { body: 'Awesome shot!', clientRequestId: 'retry-key-001' },
+    );
+    createdConversationIds.push(res1.conversationId);
+
+    expect(res1.createdConversation).toBe(true);
+    expect(res1.deduplicated).toBe(false);
+    expect(res1.message.hasStorySnapshot).toBe(true);
+    expect(res1.message.storySnapshot?.status).toBe('available');
+    expect(res1.message.storySnapshot?.type).toBe('IMAGE');
+    expect(res1.message.storySnapshot?.imageUrl).toContain(asset.publicId);
+    expect(publishedMessages).toHaveLength(1);
+    expect(publishedMessages[0]!.message.storySnapshot?.storyId).toBe(imgStory.id);
+    expect(publishedNotifs).toHaveLength(1);
+    expect(publishedNotifs[0]!.notification.type).toBe('STORY_REPLY');
+    expect(publishedNotifs[0]!.notification.conversationId).toBe(res1.conversationId);
+
+    // 2. Retrying with same clientRequestId deduplicates cleanly (no second message or notification)
+    const retryRes = await replyToStory(
+      {
+        db,
+        redis: fakeRedis,
+        now: () => now,
+        publishMessage: async (ev) => {
+          publishedMessages.push(ev);
+          return true;
+        },
+        publishNotification: async (ev) => {
+          publishedNotifs.push(ev);
+          return true;
+        },
+      },
+      replierSender,
+      imgStory.id,
+      { body: 'Awesome shot!', clientRequestId: 'retry-key-001' },
+    );
+    expect(retryRes.deduplicated).toBe(true);
+    expect(retryRes.message.id).toBe(res1.message.id);
+    expect(publishedMessages).toHaveLength(1);
+    expect(publishedNotifs).toHaveLength(1);
+
+    // 3. Second reply to another story reuses the EXACT same 1-on-1 DIRECT conversation
+    const res2 = await replyToStory(
+      {
+        db,
+        redis: fakeRedis,
+        now: () => new Date(now.getTime() + 1000),
+        publishMessage: async () => true,
+        publishNotification: async () => true,
+      },
+      replierSender,
+      textStory.id,
+      { body: 'Save me a cup!' },
+    );
+    expect(res2.createdConversation).toBe(false);
+    expect(res2.conversationId).toBe(res1.conversationId);
+
+    // Verify STORY_REPLY notifications deep-link to /messages?c=<conversationId>
+    const authorNotifs = await listNotifications({ db, redis: null }, author.id);
+    const replyNotifs = authorNotifs.items.filter((n) => n.type === 'STORY_REPLY');
+    expect(replyNotifs.length).toBeGreaterThanOrEqual(2);
+    expect(replyNotifs[0]!.href).toBe(`/messages?c=${res1.conversationId}`);
+
+    // 4. Both replier and story author see 'available' snapshots while stories are active
+    const activeHistoryForAuthor = await listConversationMessages(
+      { db, now: () => now },
+      res1.conversationId,
+      author.id,
+    );
+    const activeHistoryForReplier = await listConversationMessages(
+      { db, now: () => now },
+      res1.conversationId,
+      replier.id,
+    );
+    expect(activeHistoryForAuthor.items.every((m) => m.storySnapshot?.status === 'available')).toBe(
+      true,
+    );
+    expect(activeHistoryForReplier.items.every((m) => m.storySnapshot?.status === 'available')).toBe(
+      true,
+    );
+
+    // 5. After 24h expiry -> Messenger deterministically returns status: 'expired' with media/text stripped
+    const after25h = new Date(now.getTime() + 25 * 60 * 60 * 1000);
+    const expiredHistory = await listConversationMessages(
+      { db, now: () => after25h },
+      res1.conversationId,
+      replier.id,
+    );
+    const expiredImgMsg = expiredHistory.items.find((m) => m.id === res1.message.id);
+    expect(expiredImgMsg?.storySnapshot?.status).toBe('expired');
+    expect(expiredImgMsg?.storySnapshot?.imageUrl).toBeNull();
+    expect(expiredImgMsg?.storySnapshot?.textContent).toBeNull();
+
+    // Replying to expired PUBLIC story returns 410 Gone
+    await expect(
+      replyToStory({ db, redis: null, now: () => after25h }, replierSender, imgStory.id, {
+        body: 'Too late',
+      }),
+    ).rejects.toMatchObject({ statusCode: 410 });
+
+    // 6. Deleting textStory turns its chat snapshot into 'unavailable' (story_id = NULL, has_story_snapshot = true)
+    //    and cascades its related STORY_REPLY notifications cleanly
+    await deleteStory(
+      { db, deleteAsset: async () => ({ ok: true }) },
+      author.id,
+      textStory.id,
+    );
+    const afterDeleteHistory = await listConversationMessages(
+      { db, now: () => now },
+      res1.conversationId,
+      replier.id,
+    );
+    const deletedTextMsg = afterDeleteHistory.items.find((m) => m.id === res2.message.id);
+    expect(deletedTextMsg?.hasStorySnapshot).toBe(true);
+    expect(deletedTextMsg?.storySnapshot?.status).toBe('unavailable');
+    expect(deletedTextMsg?.storySnapshot?.storyId).toBeNull();
+
+    // 7. Defense-in-depth: even if a message row directly references a PRIVATE story, non-author gets 'unavailable'
+    const [privateRefMsg] = await db
+      .insert(messages)
+      .values({
+        conversationId: res1.conversationId,
+        senderId: replier.id,
+        body: 'Injected private ref',
+        hasStorySnapshot: true,
+        storyId: privStory.id,
+        createdAt: new Date(now.getTime() + 2000),
+      })
+      .returning({ id: messages.id });
+
+    const privacyCheckHistory = await listConversationMessages(
+      { db, now: () => now },
+      res1.conversationId,
+      replier.id,
+    );
+    const privMsgDto = privacyCheckHistory.items.find((m) => m.id === privateRefMsg!.id);
+    expect(privMsgDto?.storySnapshot?.status).toBe('unavailable');
+    expect(privMsgDto?.storySnapshot?.textContent).toBeNull();
+
+    // Verify notifications table cascade on textStory delete left zero orphan story notifications
+    const orphanNotifs = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(eq(notifications.storyId, textStory.id));
+    expect(orphanNotifs).toHaveLength(0);
   });
 });

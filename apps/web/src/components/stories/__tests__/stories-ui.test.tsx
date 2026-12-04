@@ -522,4 +522,140 @@ describe('Stories UI — StoryTray, StoryCreatorDialog, StoryViewer & Fallbacks'
     expect(screen.getByRole('heading', { name: 'Story unavailable' })).toBeTruthy();
     expect(screen.queryByText(/private/i)).toBeNull();
   }, 15_000);
+
+  it('FEAT-003: non-author StoryViewer supports Heart toggle and Story Reply (auto-pauses while typing, sends clientRequestId, shows Reply sent)', async () => {
+    const aliceStory = makeStory({
+      id: '01950000-0000-7000-8000-000000000501',
+      authorId: ALICE.id,
+      textContent: 'Sunset walk',
+      heartCount: 0,
+      viewerHasHearted: false,
+      hasViewed: false,
+    });
+    const aliceGroup: StoryGroupDto = {
+      author: ALICE,
+      isOwn: false,
+      hasUnseen: true,
+      latestStoryCreatedAt: aliceStory.createdAt,
+      stories: [aliceStory],
+    };
+    const replyConvId = '01950000-0000-7000-8000-000000000701';
+
+    const capturedReplyBodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/view')) {
+        return new Response(
+          JSON.stringify({ storyId: aliceStory.id, viewed: true, viewedAt: new Date().toISOString() }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/heart')) {
+        return new Response(
+          JSON.stringify({ storyId: aliceStory.id, hearted: true, heartCount: 1 }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/reply')) {
+        const parsedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        capturedReplyBodies.push(parsedBody);
+        return new Response(
+          JSON.stringify({
+            conversationId: replyConvId,
+            createdConversation: true,
+            deduplicated: false,
+            message: {
+              id: '01950000-0000-7000-8000-000000000801',
+              conversationId: replyConvId,
+              senderId: CURRENT_USER.id,
+              sender: CURRENT_USER,
+              senderDisplayName: CURRENT_USER.name,
+              body: String(parsedBody.body ?? ''),
+              hasStorySnapshot: true,
+              storySnapshot: null,
+              createdAt: new Date().toISOString(),
+            },
+          }),
+          { status: 201 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <StoryTray
+        currentUser={CURRENT_USER}
+        initialFeed={makeFeed({
+          groups: [aliceGroup],
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('story-card-alice'));
+    expect(screen.getByTestId('story-interaction-footer')).toBeTruthy();
+
+    // Toggle Heart ON
+    const heartBtn = screen.getByTestId('story-heart-button');
+    expect(heartBtn.getAttribute('data-hearted')).toBe('false');
+    fireEvent.click(heartBtn);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('story-heart-button').getAttribute('data-hearted')).toBe('true');
+      expect(screen.getByTestId('story-heart-count')).toHaveTextContent('1');
+    });
+
+    // Focus reply input -> pauses story automatically
+    const replyInput = screen.getByTestId('story-reply-input');
+    fireEvent.focus(replyInput);
+    expect(screen.getByRole('button', { name: 'Resume story' })).toBeTruthy();
+
+    fireEvent.change(replyInput, { target: { value: 'Looks amazing!' } });
+    fireEvent.submit(screen.getByTestId('story-reply-form'));
+
+    const sentToast = await screen.findByTestId('story-reply-sent-toast');
+    expect(sentToast.textContent).toContain('Reply sent');
+    expect(within(sentToast).getByRole('link', { name: 'View chat' }).getAttribute('href')).toBe(
+      `/messages?c=${replyConvId}`,
+    );
+    expect(capturedReplyBodies).toHaveLength(1);
+    expect(capturedReplyBodies[0]).toMatchObject({ body: 'Looks amazing!' });
+    expect(typeof capturedReplyBodies[0]?.clientRequestId).toBe('string');
+  });
+
+  it('FEAT-003: own story shows heart count pill when > 0 and omits non-author reply/heart footer', () => {
+    const ownStory = makeStory({
+      id: '01950000-0000-7000-8000-000000000601',
+      authorId: CURRENT_USER.id,
+      textContent: 'My hearted story',
+      heartCount: 4,
+      viewCount: 5,
+    });
+    const ownGroup: StoryGroupDto = {
+      author: CURRENT_USER,
+      isOwn: true,
+      hasUnseen: false,
+      latestStoryCreatedAt: ownStory.createdAt,
+      stories: [ownStory],
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })),
+    );
+
+    render(
+      <StoryTray
+        currentUser={CURRENT_USER}
+        initialFeed={makeFeed({
+          ownGroup,
+          ownActiveCount: 1,
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('own-story-card'));
+    expect(screen.getByTestId('own-story-heart-count')).toHaveTextContent('4');
+    expect(screen.queryByTestId('story-interaction-footer')).toBeNull();
+  });
 });

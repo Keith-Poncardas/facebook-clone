@@ -3,6 +3,7 @@ import {
   type StoryType,
   type StoryVisibility,
 } from '@repo/shared';
+import { type MessageDto } from './messaging-types';
 
 export type StoryRingStatus = 'none' | 'unseen' | 'seen';
 
@@ -82,6 +83,19 @@ export interface StoryViewsListResponseDto {
   storyId: string;
   totalViews: number;
   viewers: StoryViewerDto[];
+}
+
+export interface ToggleStoryHeartResponseDto {
+  storyId: string;
+  hearted: boolean;
+  heartCount: number;
+}
+
+export interface ReplyToStoryResponseDto {
+  conversationId: string;
+  createdConversation: boolean;
+  deduplicated: boolean;
+  message: MessageDto;
 }
 
 export interface StoryBackgroundPreset {

@@ -11,6 +11,7 @@ import {
   posts,
   PUBLIC_USER_COLUMNS,
   sql,
+  stories,
   users,
 } from '@repo/db';
 import {
@@ -63,6 +64,10 @@ export interface CreateNotificationInput {
   type: NotificationType;
   postId?: string | null;
   commentId?: string | null;
+  storyId?: string | null;
+  conversationId?: string | null;
+  messageId?: string | null;
+  storyExcerpt?: string | null;
 }
 
 export interface CreateNotificationResult {
@@ -243,10 +248,14 @@ export async function createNotification(
 
   const postId = input.postId ?? null;
   const commentId = input.commentId ?? null;
+  const storyId = input.storyId ?? null;
+  const conversationId = input.conversationId ?? null;
   const dedupKey = buildNotificationDedupKey({
     type: input.type,
     postId,
     commentId,
+    storyId,
+    messageId: input.messageId ?? null,
   });
 
   const [inserted] = await deps.db
@@ -257,6 +266,8 @@ export async function createNotification(
       type: input.type,
       postId,
       commentId,
+      storyId,
+      conversationId,
       dedupKey,
       isRead: false,
       readAt: null,
@@ -274,7 +285,7 @@ export async function createNotification(
     logger,
   });
 
-  const [unreadCount, actorRows, postRows, commentRows] = await Promise.all([
+  const [unreadCount, actorRows, postRows, commentRows, storyRows] = await Promise.all([
     queryUnreadNotificationsCountFromDb(deps.db, input.recipientId),
     deps.db
       .select(PUBLIC_USER_COLUMNS)
@@ -293,6 +304,13 @@ export async function createNotification(
           .select({ id: comments.id, content: comments.content, deletedAt: comments.deletedAt })
           .from(comments)
           .where(eq(comments.id, commentId))
+          .limit(1)
+      : Promise.resolve([]),
+    storyId && !input.storyExcerpt
+      ? deps.db
+          .select({ id: stories.id, textContent: stories.textContent })
+          .from(stories)
+          .where(eq(stories.id, storyId))
           .limit(1)
       : Promise.resolve([]),
   ]);
@@ -323,6 +341,9 @@ export async function createNotification(
     commentRow && commentRow.deletedAt === null
       ? buildNotificationExcerpt(commentRow.content)
       : null;
+  const storyExcerpt = buildNotificationExcerpt(
+    input.storyExcerpt ?? storyRows[0]?.textContent ?? null,
+  );
 
   const createdAtIso = inserted.createdAt.toISOString();
   const dto: NotificationItemDto = {
@@ -331,13 +352,18 @@ export async function createNotification(
     actor,
     postId: inserted.postId,
     commentId: inserted.commentId,
+    storyId: inserted.storyId,
+    conversationId: inserted.conversationId,
     postExcerpt,
     commentExcerpt,
+    storyExcerpt,
     href: buildNotificationHref({
       type: inserted.type,
       actorUsername: actor.username,
       postId: inserted.postId,
       commentId: inserted.commentId,
+      storyId: inserted.storyId,
+      conversationId: inserted.conversationId,
     }),
     isRead: inserted.isRead,
     readAt: inserted.readAt ? inserted.readAt.toISOString() : null,
@@ -357,8 +383,11 @@ export async function createNotification(
       type: inserted.type,
       postId: inserted.postId,
       commentId: inserted.commentId,
+      storyId: inserted.storyId,
+      conversationId: inserted.conversationId,
       postExcerpt,
       commentExcerpt,
+      storyExcerpt,
       isRead: inserted.isRead,
       createdAt: createdAtIso,
     },
@@ -477,8 +506,11 @@ export async function listNotifications(
   const distinctCommentIds = Array.from(
     new Set(rows.map((row) => row.commentId).filter((id): id is string => typeof id === 'string')),
   );
+  const distinctStoryIds = Array.from(
+    new Set(rows.map((row) => row.storyId).filter((id): id is string => typeof id === 'string')),
+  );
 
-  const [actorRows, postRows, commentRows] = await Promise.all([
+  const [actorRows, postRows, commentRows, storyRows] = await Promise.all([
     deps.db
       .select(PUBLIC_USER_COLUMNS)
       .from(users)
@@ -504,6 +536,17 @@ export async function listNotifications(
           })
           .from(comments)
           .where(inArray(comments.id, distinctCommentIds))
+      : Promise.resolve([]),
+    distinctStoryIds.length > 0
+      ? deps.db
+          .select({
+            id: stories.id,
+            authorId: stories.authorId,
+            visibility: stories.visibility,
+            textContent: stories.textContent,
+          })
+          .from(stories)
+          .where(inArray(stories.id, distinctStoryIds))
       : Promise.resolve([]),
   ]);
 
@@ -548,6 +591,15 @@ export async function listNotifications(
     }
   }
 
+  const storyExcerptMap = new Map<string, string | null>();
+  for (const story of storyRows) {
+    const canSeeStory =
+      story.visibility === 'PUBLIC' || normalizeId(story.authorId) === normalizedViewer;
+    if (canSeeStory && story.textContent) {
+      storyExcerptMap.set(normalizeId(story.id), buildNotificationExcerpt(story.textContent));
+    }
+  }
+
   const items: NotificationItemDto[] = rows.map((row) => {
     const actor = actorMap.get(normalizeId(row.actorId)) ?? {
       id: row.actorId,
@@ -560,6 +612,7 @@ export async function listNotifications(
     const commentExcerpt = row.commentId
       ? (commentExcerptMap.get(normalizeId(row.commentId)) ?? null)
       : null;
+    const storyExcerpt = row.storyId ? (storyExcerptMap.get(normalizeId(row.storyId)) ?? null) : null;
 
     return {
       id: row.id,
@@ -567,13 +620,18 @@ export async function listNotifications(
       actor,
       postId: row.postId,
       commentId: row.commentId,
+      storyId: row.storyId,
+      conversationId: row.conversationId,
       postExcerpt,
       commentExcerpt,
+      storyExcerpt,
       href: buildNotificationHref({
         type: row.type,
         actorUsername: actor.username,
         postId: row.postId,
         commentId: row.commentId,
+        storyId: row.storyId,
+        conversationId: row.conversationId,
       }),
       isRead: row.isRead,
       readAt: row.readAt ? row.readAt.toISOString() : null,

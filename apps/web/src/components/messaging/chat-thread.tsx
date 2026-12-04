@@ -13,8 +13,10 @@ import {
   type ConversationSummaryDto,
   DELETED_USER_DISPLAY_NAME,
   type MessageDto,
+  type MessageStorySnapshotDto,
 } from '@/lib/messaging-types';
 import { cn } from '@/lib/utils';
+import { StorySnapshotCard } from './story-snapshot-card';
 
 export interface TypingParticipant {
   userId: string;
@@ -46,8 +48,28 @@ export interface ChatThreadProps {
 const MAX_SEEN_AVATARS = 5;
 const MESSAGE_GROUP_WINDOW_MS = 2 * 60 * 1000;
 
+const UNAVAILABLE_STORY_SNAPSHOT: MessageStorySnapshotDto = {
+  status: 'unavailable',
+  storyId: null,
+  authorId: null,
+  authorName: null,
+  authorUsername: null,
+  type: null,
+  imageUrl: null,
+  textContent: null,
+  backgroundStyle: null,
+  expiresAt: null,
+};
+
+function hasStorySnapshotPreview(msg: MessageDto | null): boolean {
+  return Boolean(msg && (msg.hasStorySnapshot || msg.storySnapshot));
+}
+
 function isSameSenderBurst(a: MessageDto | null, b: MessageDto | null): boolean {
   if (!a || !b || a.senderId === null || b.senderId === null) {
+    return false;
+  }
+  if (hasStorySnapshotPreview(a) || hasStorySnapshotPreview(b)) {
     return false;
   }
   if (a.senderId !== b.senderId) {
@@ -458,6 +480,15 @@ export function ChatThread({
                       isOwn ? 'items-end' : 'items-start',
                     )}
                   >
+                    {msg.storySnapshot || msg.hasStorySnapshot ? (
+                      <StorySnapshotCard
+                        snapshot={msg.storySnapshot ?? UNAVAILABLE_STORY_SNAPSHOT}
+                        isOwn={isOwn}
+                        currentUserId={currentUserId}
+                        messageId={msg.id}
+                      />
+                    ) : null}
+
                     <div
                       title={formattedTime || undefined}
                       className={cn(

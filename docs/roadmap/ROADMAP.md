@@ -3,13 +3,13 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 19/21 specifications implemented (90%)
+- **Progress:** 20/21 specifications implemented (95%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 19 |
+| IMPLEMENTED | 20 |
 | IN PROGRESS | 0 |
-| PLANNED | 2 |
+| PLANNED | 1 |
 | BLOCKED | 0 |
 | SUPERSEDED | 0 |
 
@@ -48,7 +48,7 @@ PHASE-6 — SEO Optimization, Security Hardening & Production Readiness  [STATUS
 PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PROGRESS]
     [IMPLEMENTED] FEAT-001 — Stories Data Model, Cloudinary Upload Surface & Core Stories API
     [IMPLEMENTED] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
-    [PLANNED    ] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
+    [IMPLEMENTED] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
     [PLANNED    ] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 
 ```
@@ -255,14 +255,15 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PRO
   - [x] Multiple active stories from one user group into one card and play sequentially in the responsive Slideshow Viewer with 5s top progress bars, pause/resume, story/user navigation, and author delete/viewer list
   - [x] Dedicated /stories/[id] deep-link route emits noindex, nofollow and renders proper loading, empty, error, and expired states on desktop and mobile
 
-#### `[PLANNED]` `[FEATURE]` FEAT-003: Story Heart Reactions, Messenger Reply Snapshots & Notifications
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-003: Story Heart Reactions, Messenger Reply Snapshots & Notifications
 - **Objective:** Implement per-story non-self Heart toggle API/UI, deduplicated STORY_HEART and retry-safe STORY_REPLY real-time notifications over rt:events:notification, Story Reply flow creating messages inside existing 1-on-1 DIRECT chats (messages.story_id + has_story_snapshot) via rt:events:message, clickable native Messenger story snapshots, and deterministic Story expired vs Story unavailable fallback states.
 - **Depends on:** FEAT-001, FEAT-002
+- **Completed at:** `2026-12-04T04:56:57Z`
 - **Acceptance Criteria:**
-  - [ ] Non-authors can toggle Heart reactions per story without duplicates and authors receive deduplicated real-time STORY_HEART notifications linking to /stories/[storyId]
-  - [ ] Story replies automatically send into (or create) the existing 1-on-1 DIRECT chat with a subtle story snapshot and trigger retry-safe STORY_REPLY notifications linking to /messages?c=[conversationId]
-  - [ ] Both reply sender and story author see the native story snapshot inside Messenger and can click it to open the original story when still active and permitted
-  - [ ] Expired stories display Story expired and deleted or inaccessible stories display Story unavailable instead of broken previews
+  - [x] Non-authors can toggle Heart reactions per story without duplicates and authors receive deduplicated real-time STORY_HEART notifications linking to /stories/[storyId]
+  - [x] Story replies automatically send into (or create) the existing 1-on-1 DIRECT chat with a subtle story snapshot and trigger retry-safe STORY_REPLY notifications linking to /messages?c=[conversationId]
+  - [x] Both reply sender and story author see the native story snapshot inside Messenger and can click it to open the original story when still active and permitted
+  - [x] Expired stories display Story expired and deleted or inaccessible stories display Story unavailable instead of broken previews
 
 #### `[PLANNED]` `[FEATURE]` FEAT-004: Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 - **Objective:** Integrate reusable visibility-aware Story Ring styling into Avatar (blue/primary for unseen active stories, muted/gray when all viewed, none when inaccessible or unauthenticated) across Story Tray, Messenger list & panel, Profiles, Newsfeed/Posts/Comments, and Search/Discover using batched zero-N+1 queries, plus desktop & mobile Playwright E2E regression tests covering all 16 acceptance scenarios.

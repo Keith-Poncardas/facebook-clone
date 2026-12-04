@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { LIMITS, NOTIFICATION_TYPES } from './constants.js';
+import {
+  LIMITS,
+  NOTIFICATION_TYPES,
+  STORY_BACKGROUNDS,
+  STORY_TYPES,
+} from './constants.js';
 import { REDIS_CHANNELS } from './redis-keys.js';
 
 const uuidStr = z.string().uuid();
@@ -36,6 +41,29 @@ export const SOCKET_EVENTS = {
 
 export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];
 
+export const messageStorySnapshotStatusSchema = z.enum([
+  'available',
+  'expired',
+  'unavailable',
+]);
+
+export type MessageStorySnapshotStatus = z.infer<typeof messageStorySnapshotStatusSchema>;
+
+export const messageStorySnapshotSchema = z.object({
+  status: messageStorySnapshotStatusSchema,
+  storyId: uuidStr.nullable(),
+  authorId: uuidStr.nullable(),
+  authorName: z.string().max(LIMITS.DISPLAY_NAME_MAX_LENGTH).nullable(),
+  authorUsername: z.string().max(LIMITS.USERNAME_MAX_LENGTH).nullable(),
+  type: z.enum(STORY_TYPES).nullable(),
+  imageUrl: z.string().nullable(),
+  textContent: z.string().max(LIMITS.STORY_TEXT_MAX_LENGTH).nullable(),
+  backgroundStyle: z.enum(STORY_BACKGROUNDS).nullable(),
+  expiresAt: isoDateTimeStr.nullable(),
+});
+
+export type MessageStorySnapshotDto = z.infer<typeof messageStorySnapshotSchema>;
+
 export const realtimeMessagePayloadSchema = z.object({
   id: uuidStr,
   conversationId: uuidStr,
@@ -44,6 +72,8 @@ export const realtimeMessagePayloadSchema = z.object({
   senderUsername: z.string().max(LIMITS.USERNAME_MAX_LENGTH).nullable(),
   senderImage: z.string().nullable(),
   body: z.string().min(LIMITS.MESSAGE_BODY_MIN_LENGTH).max(LIMITS.MESSAGE_BODY_MAX_LENGTH),
+  hasStorySnapshot: z.boolean().optional(),
+  storySnapshot: messageStorySnapshotSchema.nullable().optional(),
   createdAt: isoDateTimeStr,
 });
 
@@ -69,6 +99,8 @@ export const realtimeMessageUnreadEventSchema = z.object({
     .min(LIMITS.MESSAGE_BODY_MIN_LENGTH)
     .max(LIMITS.MESSAGE_BODY_MAX_LENGTH)
     .optional(),
+  hasStorySnapshot: z.boolean().optional(),
+  storySnapshot: messageStorySnapshotSchema.nullable().optional(),
   createdAt: isoDateTimeStr,
 });
 
@@ -92,8 +124,11 @@ export const realtimeNotificationPayloadSchema = z.object({
   type: z.enum(NOTIFICATION_TYPES),
   postId: uuidStr.nullable(),
   commentId: uuidStr.nullable(),
+  storyId: uuidStr.nullable().optional(),
+  conversationId: uuidStr.nullable().optional(),
   postExcerpt: z.string().max(160).nullable().optional(),
   commentExcerpt: z.string().max(160).nullable().optional(),
+  storyExcerpt: z.string().max(160).nullable().optional(),
   isRead: z.boolean(),
   createdAt: isoDateTimeStr,
 });

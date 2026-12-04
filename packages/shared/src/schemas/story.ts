@@ -50,3 +50,28 @@ export const storyIdParamSchema = z.object({
 });
 
 export type StoryIdParamInput = z.infer<typeof storyIdParamSchema>;
+
+export const STORY_REPLY_CLIENT_REQUEST_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
+
+export const replyToStorySchema = z
+  .object({
+    body: z
+      .string()
+      .trim()
+      .min(LIMITS.MESSAGE_BODY_MIN_LENGTH, 'Reply cannot be empty')
+      .max(
+        LIMITS.MESSAGE_BODY_MAX_LENGTH,
+        `Reply must be at most ${LIMITS.MESSAGE_BODY_MAX_LENGTH} characters`,
+      ),
+    clientRequestId: z
+      .string()
+      .trim()
+      .regex(
+        STORY_REPLY_CLIENT_REQUEST_ID_REGEX,
+        'clientRequestId must be 1 to 64 alphanumeric, dash, or underscore characters',
+      )
+      .optional(),
+  })
+  .strict();
+
+export type ReplyToStoryInput = z.infer<typeof replyToStorySchema>;

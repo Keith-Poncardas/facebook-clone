@@ -6,6 +6,8 @@ import {
   createStoriesPostHandler,
   createStoryDeleteHandler,
   createStoryDetailGetHandler,
+  createStoryHeartPostHandler,
+  createStoryReplyPostHandler,
   createStoryViewPostHandler,
   createStoryViewsGetHandler,
   createUserStoriesGetHandler,
@@ -198,5 +200,125 @@ describe('story-route-handlers', () => {
     );
     expect(goneRes.status).toBe(410);
     expect(goneRes.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('POST /api/stories/[id]/heart enforces auth, CSRF, rate limit, UUID validation, and returns toggle payload', async () => {
+    const toggleMock = vi.fn().mockResolvedValue({
+      storyId: STORY_ID,
+      hearted: true,
+      heartCount: 3,
+    });
+    const handler = createStoryHeartPostHandler({
+      assertOrigin: vi.fn(),
+      requireSession: vi.fn().mockResolvedValue(MOCK_SESSION),
+      rateLimit: vi.fn().mockResolvedValue({
+        allowed: true,
+        limit: 120,
+        remaining: 119,
+        resetAt: Math.floor(Date.now() / 1000) + 600,
+        retryAfterSeconds: 0,
+      }),
+      toggleHeart: toggleMock,
+    });
+
+    const okRes = await handler(
+      new Request(`http://localhost:3000/api/stories/${STORY_ID}/heart`, { method: 'POST' }),
+      { params: Promise.resolve({ id: STORY_ID }) },
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('cache-control')).toBe('no-store');
+    expect(await okRes.json()).toEqual({ storyId: STORY_ID, hearted: true, heartCount: 3 });
+
+    const badUuidRes = await handler(
+      new Request('http://localhost:3000/api/stories/not-a-uuid/heart', { method: 'POST' }),
+      { params: Promise.resolve({ id: 'not-a-uuid' }) },
+    );
+    expect(badUuidRes.status).toBe(400);
+
+    const limitedRes = await createStoryHeartPostHandler({
+      assertOrigin: vi.fn(),
+      requireSession: vi.fn().mockResolvedValue(MOCK_SESSION),
+      rateLimit: vi.fn().mockResolvedValue({
+        allowed: false,
+        limit: 120,
+        remaining: 0,
+        resetAt: Math.floor(Date.now() / 1000) + 60,
+        retryAfterSeconds: 60,
+      }),
+    })(new Request(`http://localhost:3000/api/stories/${STORY_ID}/heart`, { method: 'POST' }), {
+      params: Promise.resolve({ id: STORY_ID }),
+    });
+    expect(limitedRes.status).toBe(429);
+  });
+
+  it('POST /api/stories/[id]/reply validates body strictly, returns 201 on new reply and 200 on deduplicated retry', async () => {
+    const convId = '0195b6c1-0000-7000-8000-000000000777';
+    const msgId = '0195b6c1-0000-7000-8000-000000000888';
+    const baseReplyResponse = {
+      conversationId: convId,
+      createdConversation: true,
+      deduplicated: false,
+      message: {
+        id: msgId,
+        conversationId: convId,
+        senderId: USER_ID,
+        sender: { id: USER_ID, name: 'Alice Wonder', username: 'alice_w', image: null },
+        senderDisplayName: 'Alice Wonder',
+        body: 'Great view!',
+        hasStorySnapshot: true,
+        storySnapshot: null,
+        createdAt: '2026-12-04T04:10:00.000Z',
+      },
+    };
+
+    const replyMock = vi
+      .fn()
+      .mockResolvedValueOnce(baseReplyResponse)
+      .mockResolvedValueOnce({ ...baseReplyResponse, createdConversation: false, deduplicated: true });
+
+    const handler = createStoryReplyPostHandler({
+      assertOrigin: vi.fn(),
+      requireSession: vi.fn().mockResolvedValue(MOCK_SESSION),
+      rateLimit: vi.fn().mockResolvedValue({
+        allowed: true,
+        limit: 60,
+        remaining: 59,
+        resetAt: Math.floor(Date.now() / 1000) + 60,
+        retryAfterSeconds: 0,
+      }),
+      reply: replyMock,
+    });
+
+    const createdRes = await handler(
+      new Request(`http://localhost:3000/api/stories/${STORY_ID}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: 'Great view!', clientRequestId: 'req-1' }),
+      }),
+      { params: Promise.resolve({ id: STORY_ID }) },
+    );
+    expect(createdRes.status).toBe(201);
+    expect(createdRes.headers.get('cache-control')).toBe('no-store');
+
+    const dedupRes = await handler(
+      new Request(`http://localhost:3000/api/stories/${STORY_ID}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: 'Great view!', clientRequestId: 'req-1' }),
+      }),
+      { params: Promise.resolve({ id: STORY_ID }) },
+    );
+    expect(dedupRes.status).toBe(200);
+
+    // Rejects unknown attachment field via .strict()
+    const invalidRes = await handler(
+      new Request(`http://localhost:3000/api/stories/${STORY_ID}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: 'Hi', fileUrl: 'https://bad.example/x.png' }),
+      }),
+      { params: Promise.resolve({ id: STORY_ID }) },
+    );
+    expect(invalidRes.status).toBe(400);
   });
 });

@@ -3,6 +3,8 @@ import {
   AppError,
   type CreateStoryInput,
   createStorySchema,
+  type ReplyToStoryInput,
+  replyToStorySchema,
   uuidSchema,
 } from '@repo/shared';
 import {
@@ -16,6 +18,7 @@ import { NextResponse } from 'next/server';
 import { createRateLimitResponse, handleApiError } from './api-error';
 import { type ActiveSession, requireApiSession } from './auth-guards';
 import { assertSameOrigin } from './csrf';
+import { type MessageSenderDto } from './messaging-types';
 import {
   createStory,
   deleteStory,
@@ -24,14 +27,18 @@ import {
   listStoryFeed,
   listStoryViews,
   recordStoryView,
+  replyToStory,
+  toggleStoryHeart,
 } from './stories';
 import {
   type CreateStoryResponseDto,
   type DeleteStoryResponseDto,
   type RecordStoryViewResponseDto,
+  type ReplyToStoryResponseDto,
   type StoryDetailResponseDto,
   type StoryFeedResponseDto,
   type StoryViewsListResponseDto,
+  type ToggleStoryHeartResponseDto,
   type UserStoriesResponseDto,
 } from './story-types';
 
@@ -301,6 +308,112 @@ export function createStoryViewsGetHandler(deps: StoryViewsGetDeps = {}) {
       return noStoreJson(data, 200);
     } catch (error) {
       return handleApiError(error, { route: 'GET /api/stories/[id]/views' });
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/stories/[id]/heart
+// ---------------------------------------------------------------------------
+export interface StoryHeartPostDeps {
+  assertOrigin?: (request: Request) => void;
+  requireSession?: (headers: Headers) => Promise<ActiveSession>;
+  rateLimit?: (userId: string) => Promise<RateLimitResult>;
+  toggleHeart?: (viewerId: string, storyId: string) => Promise<ToggleStoryHeartResponseDto>;
+}
+
+export function createStoryHeartPostHandler(deps: StoryHeartPostDeps = {}) {
+  const checkOrigin = deps.assertOrigin ?? assertSameOrigin;
+  const loadSession = deps.requireSession ?? ((headers) => requireApiSession(headers));
+  const runRateLimit =
+    deps.rateLimit ??
+    ((userId) => checkRateLimit(getRedisClient(), RATE_LIMIT_POLICIES.storyHeartsToggle, userId));
+  const runToggleHeart =
+    deps.toggleHeart ??
+    ((viewerId, storyId) => toggleStoryHeart({ db: getDb() }, viewerId, storyId));
+
+  return async function POST(
+    request: Request,
+    context: StoryIdRouteContext,
+  ): Promise<NextResponse> {
+    try {
+      checkOrigin(request);
+      const active = await loadSession(request.headers);
+
+      const rateResult = await runRateLimit(active.user.id);
+      if (!rateResult.allowed) {
+        return createRateLimitResponse(rateResult);
+      }
+
+      const { id } = await context.params;
+      const storyId = parseUuidParam(id, 'storyId');
+      const data = await runToggleHeart(active.user.id, storyId);
+      return noStoreJson(data, 200, buildRateLimitHeaders(rateResult));
+    } catch (error) {
+      return handleApiError(error, { route: 'POST /api/stories/[id]/heart' });
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/stories/[id]/reply
+// ---------------------------------------------------------------------------
+export interface StoryReplyPostDeps {
+  assertOrigin?: (request: Request) => void;
+  requireSession?: (headers: Headers) => Promise<ActiveSession>;
+  rateLimit?: (userId: string) => Promise<RateLimitResult>;
+  reply?: (
+    sender: MessageSenderDto,
+    storyId: string,
+    input: ReplyToStoryInput,
+  ) => Promise<ReplyToStoryResponseDto>;
+}
+
+export function createStoryReplyPostHandler(deps: StoryReplyPostDeps = {}) {
+  const checkOrigin = deps.assertOrigin ?? assertSameOrigin;
+  const loadSession = deps.requireSession ?? ((headers) => requireApiSession(headers));
+  const runRateLimit =
+    deps.rateLimit ??
+    ((userId) => checkRateLimit(getRedisClient(), RATE_LIMIT_POLICIES.storyRepliesSend, userId));
+  const runReply =
+    deps.reply ??
+    ((sender, storyId, input) => replyToStory({ db: getDb() }, sender, storyId, input));
+
+  return async function POST(
+    request: Request,
+    context: StoryIdRouteContext,
+  ): Promise<NextResponse> {
+    try {
+      checkOrigin(request);
+      const active = await loadSession(request.headers);
+
+      const rateResult = await runRateLimit(active.user.id);
+      if (!rateResult.allowed) {
+        return createRateLimitResponse(rateResult);
+      }
+
+      const { id } = await context.params;
+      const storyId = parseUuidParam(id, 'storyId');
+      const rawBody = await parseJsonBody(request);
+      const parsed = replyToStorySchema.safeParse(rawBody);
+      if (!parsed.success) {
+        throw AppError.validation(
+          mapZodIssues(parsed.error.issues),
+          'Invalid story reply payload.',
+        );
+      }
+
+      const sender: MessageSenderDto = {
+        id: active.user.id,
+        name: active.user.name,
+        username: active.user.username,
+        image: active.user.image,
+      };
+      const data = await runReply(sender, storyId, parsed.data);
+      const status = data.deduplicated ? 200 : 201;
+      return noStoreJson(data, status, buildRateLimitHeaders(rateResult));
+    } catch (error) {
+      return handleApiError(error, { route: 'POST /api/stories/[id]/reply' });
     }
   };
 }

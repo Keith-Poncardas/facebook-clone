@@ -5,6 +5,10 @@ import {
   ERROR_CODES,
   LIMITS,
   mediaUploadMetadataSchema,
+  messageStorySnapshotSchema,
+  realtimeMessagePayloadSchema,
+  realtimeNotificationPayloadSchema,
+  replyToStorySchema,
   STORY_BACKGROUNDS,
 } from '../index.js';
 
@@ -111,5 +115,85 @@ describe('Story schemas, STORY_IMAGE metadata & AppError.gone', () => {
     expect(err.statusCode).toBe(410);
     expect(err.code).toBe(ERROR_CODES.GONE);
     expect(err.message).toBe('This story has expired.');
+  });
+
+  it('validates replyToStorySchema (trimmed 1..2000 chars, optional clientRequestId, strict mode)', () => {
+    const ok = replyToStorySchema.safeParse({
+      body: '  Love this story!  ',
+      clientRequestId: 'req_123-abc',
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.body).toBe('Love this story!');
+      expect(ok.data.clientRequestId).toBe('req_123-abc');
+    }
+
+    expect(replyToStorySchema.safeParse({ body: '   ' }).success).toBe(false);
+    expect(
+      replyToStorySchema.safeParse({
+        body: 'a'.repeat(LIMITS.MESSAGE_BODY_MAX_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      replyToStorySchema.safeParse({
+        body: 'Valid',
+        clientRequestId: 'invalid space!',
+      }).success,
+    ).toBe(false);
+    // Strict mode blocks injected attachment fields
+    expect(
+      replyToStorySchema.safeParse({
+        body: 'Valid',
+        attachmentUrl: 'https://evil.example/a.png',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates extended realtime message snapshot & story notification schemas', () => {
+    const snapshot = messageStorySnapshotSchema.safeParse({
+      status: 'available',
+      storyId: VALID_UUID,
+      authorId: VALID_UUID,
+      authorName: 'Alice',
+      authorUsername: 'alice',
+      type: 'TEXT',
+      imageUrl: null,
+      textContent: 'Sunset vibes',
+      backgroundStyle: 'SUNSET_CORAL',
+      expiresAt: '2026-12-05T01:00:00.000Z',
+    });
+    expect(snapshot.success).toBe(true);
+
+    const rtMsg = realtimeMessagePayloadSchema.safeParse({
+      id: VALID_UUID,
+      conversationId: VALID_UUID,
+      senderId: VALID_UUID,
+      senderName: 'Bob',
+      senderUsername: 'bob',
+      senderImage: null,
+      body: 'Awesome!',
+      hasStorySnapshot: true,
+      storySnapshot: snapshot.success ? snapshot.data : null,
+      createdAt: '2026-12-04T01:00:00.000Z',
+    });
+    expect(rtMsg.success).toBe(true);
+
+    const rtNotif = realtimeNotificationPayloadSchema.safeParse({
+      id: VALID_UUID,
+      recipientId: VALID_UUID,
+      actorId: VALID_UUID,
+      actorName: 'Bob',
+      actorUsername: 'bob',
+      actorImage: null,
+      type: 'STORY_REPLY',
+      postId: null,
+      commentId: null,
+      storyId: VALID_UUID,
+      conversationId: VALID_UUID,
+      storyExcerpt: 'Awesome!',
+      isRead: false,
+      createdAt: '2026-12-04T01:00:00.000Z',
+    });
+    expect(rtNotif.success).toBe(true);
   });
 });

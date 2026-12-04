@@ -1,6 +1,8 @@
 import {
   and,
   asc,
+  conversationParticipants,
+  conversations,
   count,
   type Database,
   desc,
@@ -9,6 +11,7 @@ import {
   gt,
   inArray,
   mediaAssets,
+  messages,
   ne,
   or,
   PUBLIC_USER_COLUMNS,
@@ -22,19 +25,40 @@ import {
   type CreateStoryInput,
   createStorySchema,
   LIMITS,
+  type MessageStorySnapshotDto,
+  type RealtimeMessageEvent,
+  type RealtimeNotificationEvent,
+  REDIS_KEYS,
+  REDIS_TTLS,
+  type ReplyToStoryInput,
+  replyToStorySchema,
   type StoryBackground,
   type StoryType,
   type StoryVisibility,
   uuidSchema,
 } from '@repo/shared';
-import { createLogger, type Logger } from '@repo/shared/server';
+import { createLogger, getRedisClient, type Logger } from '@repo/shared/server';
 import { deleteCloudinaryAsset } from './cloudinary';
 import { verifyOwnedStoryAsset } from './media-assets';
+import {
+  buildDirectPairKey,
+  type MessageDto,
+  type MessageSenderDto,
+} from './messaging-types';
+import { buildNotificationExcerpt } from './notification-types';
+import {
+  type CreateNotificationInput,
+  type CreateNotificationResult,
+  createNotificationSafely,
+  type NotificationRedisClientLike,
+} from './notifications';
+import { publishMessageEvent } from './realtime-publisher';
 import { getAcceptedFriendIds } from './social-relationships';
 import {
   type CreateStoryResponseDto,
   type DeleteStoryResponseDto,
   type RecordStoryViewResponseDto,
+  type ReplyToStoryResponseDto,
   type StoryAuthorDto,
   type StoryDetailResponseDto,
   type StoryFeedResponseDto,
@@ -43,6 +67,7 @@ import {
   type StoryRingStatus,
   type StoryViewerDto,
   type StoryViewsListResponseDto,
+  type ToggleStoryHeartResponseDto,
   type UserStoriesResponseDto,
 } from './story-types';
 
@@ -50,7 +75,11 @@ export interface StoryServiceDeps {
   db: Database;
   now?: () => Date;
   logger?: Logger;
+  redis?: NotificationRedisClientLike | null;
   deleteAsset?: (publicId: string) => Promise<{ ok: boolean; reason?: string }>;
+  publishMessage?: (payload: RealtimeMessageEvent) => Promise<boolean>;
+  publishNotification?: (payload: RealtimeNotificationEvent) => Promise<boolean>;
+  createNotification?: (input: CreateNotificationInput) => Promise<CreateNotificationResult>;
 }
 
 interface RawStoryRow {
@@ -854,4 +883,443 @@ export async function getStoryRingStatusMap(
   }
 
   return statusMap;
+}
+
+function resolveStoryRedisClient(
+  deps: Pick<StoryServiceDeps, 'redis'>,
+): NotificationRedisClientLike | null {
+  if (deps.redis !== undefined) {
+    return deps.redis;
+  }
+  try {
+    return getRedisClient();
+  } catch {
+    return null;
+  }
+}
+
+function dispatchStoryNotification(
+  deps: StoryServiceDeps,
+  input: CreateNotificationInput,
+): Promise<CreateNotificationResult> {
+  if (deps.createNotification) {
+    return deps.createNotification(input);
+  }
+  return createNotificationSafely(
+    {
+      db: deps.db,
+      redis: deps.redis,
+      logger: deps.logger,
+      publishNotification: deps.publishNotification,
+    },
+    input,
+  );
+}
+
+/**
+ * Toggles a per-story Heart reaction for an authenticated non-author on an active
+ * accessible story. Composite PK `(story_id, user_id)` prevents duplicates, and
+ * toggling ON dispatches a deduplicated `STORY_HEART` notification (`dedup_key = STORY_HEART:<id>`).
+ */
+export async function toggleStoryHeart(
+  deps: StoryServiceDeps,
+  viewerId: string,
+  rawStoryId: string,
+): Promise<ToggleStoryHeartResponseDto> {
+  const storyId = parseStoryId(rawStoryId);
+  const now = (deps.now ?? (() => new Date()))();
+
+  const [target] = await deps.db
+    .select({
+      id: stories.id,
+      authorId: stories.authorId,
+      visibility: stories.visibility,
+      expiresAt: stories.expiresAt,
+    })
+    .from(stories)
+    .where(eq(stories.id, storyId))
+    .limit(1);
+
+  if (!target) {
+    throw AppError.notFound('Story not found.');
+  }
+
+  // Strictly enforce privacy BEFORE expiry so unauthorized callers cannot probe private stories.
+  if (target.visibility === 'PRIVATE' && target.authorId !== viewerId) {
+    throw AppError.forbidden('You do not have permission to interact with this story.');
+  }
+
+  if (target.authorId === viewerId) {
+    throw AppError.forbidden('You cannot react to your own story.');
+  }
+
+  if (target.expiresAt.getTime() <= now.getTime()) {
+    throw AppError.gone('This story has expired.');
+  }
+
+  const { hearted, heartCount } = await deps.db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(storyReactions)
+      .where(and(eq(storyReactions.storyId, target.id), eq(storyReactions.userId, viewerId)))
+      .returning({ storyId: storyReactions.storyId });
+
+    let isNowHearted = false;
+    if (deleted.length === 0) {
+      await tx
+        .insert(storyReactions)
+        .values({
+          storyId: target.id,
+          userId: viewerId,
+          createdAt: now,
+        })
+        .onConflictDoNothing();
+      isNowHearted = true;
+    }
+
+    const [agg] = await tx
+      .select({ value: count() })
+      .from(storyReactions)
+      .where(eq(storyReactions.storyId, target.id));
+
+    return {
+      hearted: isNowHearted,
+      heartCount: Number(agg?.value ?? 0),
+    };
+  });
+
+  if (hearted) {
+    await dispatchStoryNotification(deps, {
+      recipientId: target.authorId,
+      actorId: viewerId,
+      type: 'STORY_HEART',
+      storyId: target.id,
+    });
+  }
+
+  return {
+    storyId: target.id,
+    hearted,
+    heartCount,
+  };
+}
+
+interface CachedStoryReplyIdempotency {
+  conversationId: string;
+  messageId: string;
+}
+
+/**
+ * Replies directly to an active accessible story by reusing or creating the existing
+ * 1-on-1 `DIRECT` conversation (`direct_pair_key`), persisting a message linked via
+ * `messages.story_id` + `has_story_snapshot = true`, publishing over `rt:events:message`,
+ * and dispatching a retry-safe `STORY_REPLY` notification linking to `/messages?c=<id>`.
+ */
+export async function replyToStory(
+  deps: StoryServiceDeps,
+  sender: MessageSenderDto,
+  rawStoryId: string,
+  rawInput: ReplyToStoryInput,
+): Promise<ReplyToStoryResponseDto> {
+  const storyId = parseStoryId(rawStoryId);
+  const parsed = replyToStorySchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw AppError.validation(
+      parsed.error.issues.map((issue) => ({
+        path: issue.path.length > 0 ? issue.path.map(String).join('.') : '_root',
+        message: issue.message,
+      })),
+      'Invalid story reply payload.',
+    );
+  }
+
+  const input = parsed.data;
+  const now = (deps.now ?? (() => new Date()))();
+  const logger = deps.logger ?? defaultLogger;
+
+  const [target] = await deps.db
+    .select({
+      id: stories.id,
+      authorId: stories.authorId,
+      type: stories.type,
+      visibility: stories.visibility,
+      mediaAssetId: stories.mediaAssetId,
+      textContent: stories.textContent,
+      backgroundStyle: stories.backgroundStyle,
+      expiresAt: stories.expiresAt,
+      authorName: users.name,
+      authorUsername: users.username,
+      imageUrl: mediaAssets.secureUrl,
+    })
+    .from(stories)
+    .innerJoin(users, eq(users.id, stories.authorId))
+    .leftJoin(mediaAssets, eq(mediaAssets.id, stories.mediaAssetId))
+    .where(eq(stories.id, storyId))
+    .limit(1);
+
+  if (!target) {
+    throw AppError.notFound('Story not found.');
+  }
+
+  // Strictly enforce privacy BEFORE expiry.
+  if (target.visibility === 'PRIVATE' && target.authorId !== sender.id) {
+    throw AppError.forbidden('You do not have permission to reply to this story.');
+  }
+
+  if (target.authorId === sender.id) {
+    throw AppError.forbidden('You cannot reply to your own story.');
+  }
+
+  if (target.expiresAt.getTime() <= now.getTime()) {
+    throw AppError.gone('This story has expired.');
+  }
+
+  const activeSnapshot: MessageStorySnapshotDto = {
+    status: 'available',
+    storyId: target.id,
+    authorId: target.authorId,
+    authorName: target.authorName,
+    authorUsername: target.authorUsername,
+    type: target.type,
+    imageUrl: target.type === 'IMAGE' ? (target.imageUrl ?? null) : null,
+    textContent: target.type === 'TEXT' ? target.textContent : null,
+    backgroundStyle: target.type === 'TEXT' ? target.backgroundStyle : null,
+    expiresAt: target.expiresAt.toISOString(),
+  };
+
+  // Optional retry-safe idempotency cache (prevents duplicate DM messages & notifications on retries).
+  const redis = resolveStoryRedisClient(deps);
+  const idemKey = input.clientRequestId
+    ? REDIS_KEYS.storyReplyIdempotency(sender.id, target.id, input.clientRequestId)
+    : null;
+
+  if (idemKey && redis && typeof redis.get === 'function') {
+    try {
+      const rawCached = await redis.get(idemKey);
+      if (typeof rawCached === 'string' && rawCached.length > 0) {
+        const cached = JSON.parse(rawCached) as Partial<CachedStoryReplyIdempotency>;
+        if (typeof cached.conversationId === 'string' && typeof cached.messageId === 'string') {
+          const [existingMessage] = await deps.db
+            .select({
+              id: messages.id,
+              conversationId: messages.conversationId,
+              senderId: messages.senderId,
+              body: messages.body,
+              hasStorySnapshot: messages.hasStorySnapshot,
+              createdAt: messages.createdAt,
+            })
+            .from(messages)
+            .where(
+              and(
+                eq(messages.id, cached.messageId),
+                eq(messages.conversationId, cached.conversationId),
+                eq(messages.senderId, sender.id),
+              ),
+            )
+            .limit(1);
+
+          if (existingMessage) {
+            const messageDto: MessageDto = {
+              id: existingMessage.id,
+              conversationId: existingMessage.conversationId,
+              senderId: sender.id,
+              sender,
+              senderDisplayName: sender.name,
+              body: existingMessage.body,
+              hasStorySnapshot: existingMessage.hasStorySnapshot,
+              storySnapshot: activeSnapshot,
+              createdAt: existingMessage.createdAt.toISOString(),
+            };
+
+            return {
+              conversationId: existingMessage.conversationId,
+              createdConversation: false,
+              deduplicated: true,
+              message: messageDto,
+            };
+          }
+        }
+      }
+    } catch (error) {
+      logger.warn('Failed reading story reply idempotency cache from Redis; continuing', {
+        storyId: target.id,
+        senderId: sender.id,
+        error,
+      });
+    }
+  }
+
+  const directPairKey = buildDirectPairKey(sender.id, target.authorId);
+
+  const { conversationId, createdConversation, insertedMessage } = await deps.db.transaction(
+    async (tx) => {
+      const insertedConv = await tx
+        .insert(conversations)
+        .values({
+          type: 'DIRECT',
+          directPairKey,
+          name: null,
+          createdById: sender.id,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .returning({ id: conversations.id });
+
+      let convId = insertedConv[0]?.id;
+      const wasCreated = Boolean(convId);
+
+      if (!convId) {
+        const [existingConv] = await tx
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(eq(conversations.directPairKey, directPairKey))
+          .limit(1);
+
+        if (!existingConv) {
+          throw AppError.conflict('Unable to create or locate direct conversation.');
+        }
+        convId = existingConv.id;
+      }
+
+      // Ensure both participants exist; recipient's initial lastReadAt starts 1ms earlier
+      // when newly created so the first story reply counts as unread for the story author.
+      const recipientInitialReadAt = new Date(now.getTime() - 1);
+      await tx
+        .insert(conversationParticipants)
+        .values([
+          {
+            conversationId: convId,
+            userId: sender.id,
+            role: 'MEMBER',
+            lastReadAt: now,
+            joinedAt: now,
+          },
+          {
+            conversationId: convId,
+            userId: target.authorId,
+            role: 'MEMBER',
+            lastReadAt: recipientInitialReadAt,
+            joinedAt: now,
+          },
+        ])
+        .onConflictDoNothing();
+
+      const [createdMsg] = await tx
+        .insert(messages)
+        .values({
+          conversationId: convId,
+          senderId: sender.id,
+          body: input.body,
+          hasStorySnapshot: true,
+          storyId: target.id,
+          createdAt: now,
+        })
+        .returning({
+          id: messages.id,
+          conversationId: messages.conversationId,
+          senderId: messages.senderId,
+          body: messages.body,
+          hasStorySnapshot: messages.hasStorySnapshot,
+          createdAt: messages.createdAt,
+        });
+
+      if (!createdMsg) {
+        throw new Error('Failed to persist story reply message.');
+      }
+
+      await tx
+        .update(conversations)
+        .set({
+          lastMessageAt: createdMsg.createdAt,
+          updatedAt: createdMsg.createdAt,
+        })
+        .where(eq(conversations.id, convId));
+
+      await tx
+        .update(conversationParticipants)
+        .set({ lastReadAt: createdMsg.createdAt })
+        .where(
+          and(
+            eq(conversationParticipants.conversationId, convId),
+            eq(conversationParticipants.userId, sender.id),
+          ),
+        );
+
+      return {
+        conversationId: convId,
+        createdConversation: wasCreated,
+        insertedMessage: createdMsg,
+      };
+    },
+  );
+
+  if (idemKey && redis && typeof redis.set === 'function') {
+    try {
+      const payload: CachedStoryReplyIdempotency = {
+        conversationId,
+        messageId: insertedMessage.id,
+      };
+      await redis.set(
+        idemKey,
+        JSON.stringify(payload),
+        'EX',
+        REDIS_TTLS.STORY_REPLY_IDEM_SECONDS,
+      );
+    } catch (error) {
+      logger.warn('Failed storing story reply idempotency key in Redis', {
+        storyId: target.id,
+        senderId: sender.id,
+        error,
+      });
+    }
+  }
+
+  const createdAtIso = insertedMessage.createdAt.toISOString();
+
+  const publishMessage = deps.publishMessage ?? publishMessageEvent;
+  await publishMessage({
+    conversationId,
+    recipientUserIds: [sender.id, target.authorId],
+    message: {
+      id: insertedMessage.id,
+      conversationId,
+      senderId: sender.id,
+      senderName: sender.name,
+      senderUsername: sender.username,
+      senderImage: sender.image,
+      body: insertedMessage.body,
+      hasStorySnapshot: true,
+      storySnapshot: activeSnapshot,
+      createdAt: createdAtIso,
+    },
+  });
+
+  await dispatchStoryNotification(deps, {
+    recipientId: target.authorId,
+    actorId: sender.id,
+    type: 'STORY_REPLY',
+    storyId: target.id,
+    conversationId,
+    messageId: insertedMessage.id,
+    storyExcerpt: buildNotificationExcerpt(insertedMessage.body),
+  });
+
+  const messageDto: MessageDto = {
+    id: insertedMessage.id,
+    conversationId,
+    senderId: sender.id,
+    sender,
+    senderDisplayName: sender.name,
+    body: insertedMessage.body,
+    hasStorySnapshot: true,
+    storySnapshot: activeSnapshot,
+    createdAt: createdAtIso,
+  };
+
+  return {
+    conversationId,
+    createdConversation,
+    deduplicated: false,
+    message: messageDto,
+  };
 }

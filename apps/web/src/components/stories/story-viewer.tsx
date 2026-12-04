@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Heart,
   ImageOff,
   Loader2,
   Lock,
@@ -246,6 +247,10 @@ export function StoryViewer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (isInteractiveTarget(event.target) && event.target instanceof HTMLElement) {
+          event.target.blur();
+          return;
+        }
         if (isDeleteOpen) {
           if (!isDeleting) {
             setIsDeleteOpen(false);
@@ -647,18 +652,31 @@ export function StoryViewer({
           onPointerDown={(event) => event.stopPropagation()}
         >
           {currentGroup.isOwn ? (
-            <button
-              type="button"
-              onClick={() => setIsViewersOpen(true)}
-              aria-label={`Viewers: ${displayedViewCount}`}
-              className="inline-flex items-center gap-2 rounded-full bg-black/50 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Eye className="size-4" aria-hidden="true" />
-              <span>
-                {displayedViewCount}{' '}
-                {displayedViewCount === 1 ? 'viewer' : 'viewers'}
-              </span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsViewersOpen(true)}
+                aria-label={`Viewers: ${displayedViewCount}`}
+                className="inline-flex items-center gap-2 rounded-full bg-black/50 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <Eye className="size-4" aria-hidden="true" />
+                <span>
+                  {displayedViewCount}{' '}
+                  {displayedViewCount === 1 ? 'viewer' : 'viewers'}
+                </span>
+              </button>
+
+              {currentStory.heartCount > 0 ? (
+                <span
+                  data-testid="own-story-heart-count"
+                  aria-label={`${currentStory.heartCount} ${currentStory.heartCount === 1 ? 'heart' : 'hearts'}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-2 text-xs font-medium text-white backdrop-blur-sm"
+                >
+                  <Heart className="size-3.5 fill-rose-500 text-rose-500" aria-hidden="true" />
+                  <span className="tabular-nums">{currentStory.heartCount}</span>
+                </span>
+              ) : null}
+            </div>
           ) : renderFooter ? (
             renderFooter({
               story: currentStory,

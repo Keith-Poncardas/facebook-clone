@@ -11,9 +11,11 @@ import {
 } from '@/lib/story-types';
 import { cn } from '@/lib/utils';
 import { StoryCreatorDialog } from './story-creator-dialog';
+import { StoryInteractionFooter } from './story-interaction-footer';
 import {
   applyStoryCreatedToFeed,
   applyStoryDeletedToFeed,
+  applyStoryHeartedToFeed,
   applyStoryViewedToFeed,
   getStoryBackgroundPreset,
   getStoryPreviewItem,
@@ -125,6 +127,13 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
   const handleStoryDeleted = useCallback(
     (storyId: string, authorId: string, activeCount: number) => {
       setFeed((prev) => applyStoryDeletedToFeed(prev, storyId, authorId, activeCount));
+    },
+    [],
+  );
+
+  const handleStoryHearted = useCallback(
+    (storyId: string, authorId: string, hearted: boolean, heartCount: number) => {
+      setFeed((prev) => applyStoryHeartedToFeed(prev, storyId, authorId, hearted, heartCount));
     },
     [],
   );
@@ -352,6 +361,16 @@ export function StoryTray({ currentUser, initialFeed }: StoryTrayProps) {
           onClose={() => setViewerGroupIndex(null)}
           onStoryViewed={handleStoryViewed}
           onStoryDeleted={handleStoryDeleted}
+          renderFooter={({ story, group, setPaused }) => (
+            <StoryInteractionFooter
+              key={story.id}
+              story={story}
+              author={group.author}
+              setPaused={setPaused}
+              onStoryHearted={handleStoryHearted}
+              onCloseViewer={() => setViewerGroupIndex(null)}
+            />
+          )}
         />
       ) : null}
     </section>

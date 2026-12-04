@@ -51,6 +51,8 @@ export {
 } from './errors.js';
 export {
   conversationRoomActionSchema,
+  messageStorySnapshotSchema,
+  messageStorySnapshotStatusSchema,
   presenceQuerySchema,
   presenceStatusEventSchema,
   presenceStatusSchema,
@@ -72,6 +74,8 @@ export {
   typingIndicatorEventSchema,
   type ConversationRoomAck,
   type ConversationRoomActionPayload,
+  type MessageStorySnapshotDto,
+  type MessageStorySnapshotStatus,
   type PresenceHeartbeatAck,
   type PresenceQueryAck,
   type PresenceQueryPayload,

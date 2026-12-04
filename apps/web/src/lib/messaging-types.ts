@@ -1,8 +1,12 @@
 import {
   type ConversationType,
+  type MessageStorySnapshotDto,
+  type MessageStorySnapshotStatus,
   type ParticipantRole,
   uuidSchema,
 } from '@repo/shared';
+
+export type { MessageStorySnapshotDto, MessageStorySnapshotStatus };
 
 export const DELETED_USER_DISPLAY_NAME = 'Deleted User' as const;
 
@@ -72,6 +76,8 @@ export interface MessageDto {
   sender: MessageSenderDto | null;
   senderDisplayName: string;
   body: string;
+  hasStorySnapshot?: boolean;
+  storySnapshot?: MessageStorySnapshotDto | null;
   createdAt: string;
 }
 
@@ -80,6 +86,7 @@ export interface ConversationLastMessageDto {
   senderId: string | null;
   senderDisplayName: string;
   body: string;
+  hasStorySnapshot?: boolean;
   createdAt: string;
 }
 
