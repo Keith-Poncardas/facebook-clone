@@ -10,6 +10,7 @@ import { metadata as notificationsMetadata } from '@/app/notifications/page';
 import robotsRoute from '@/app/robots';
 import { metadata as searchMetadata } from '@/app/search/page';
 import { metadata as settingsMetadata } from '@/app/settings/page';
+import { metadata as storyDetailMetadata } from '@/app/stories/[id]/page';
 import type { PostDto } from '@/lib/post-types';
 import type { PublicUserProfile } from '@/lib/profiles';
 import {
@@ -443,6 +444,7 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
         { name: '/notifications', meta: notificationsMetadata },
         { name: '/search', meta: searchMetadata },
         { name: '/settings', meta: settingsMetadata },
+        { name: '/stories/[id]', meta: storyDetailMetadata },
         { name: '/auth/sign-in', meta: signInMetadata },
         { name: '/auth/sign-up', meta: signUpMetadata },
       ];
@@ -478,6 +480,7 @@ describe('P6-S1 SEO Helpers, Metadata Builders, Robots & Sitemap', () => {
         '/notifications',
         '/search',
         '/settings',
+        '/stories',
         '/api',
         '/auth',
       ]) {

@@ -3,13 +3,13 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 18/21 specifications implemented (86%)
+- **Progress:** 19/21 specifications implemented (90%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 18 |
+| IMPLEMENTED | 19 |
 | IN PROGRESS | 0 |
-| PLANNED | 3 |
+| PLANNED | 2 |
 | BLOCKED | 0 |
 | SUPERSEDED | 0 |
 
@@ -47,7 +47,7 @@ PHASE-6 — SEO Optimization, Security Hardening & Production Readiness  [STATUS
 
 PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PROGRESS]
     [IMPLEMENTED] FEAT-001 — Stories Data Model, Cloudinary Upload Surface & Core Stories API
-    [PLANNED    ] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
+    [IMPLEMENTED] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
     [PLANNED    ] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
     [PLANNED    ] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 
@@ -245,14 +245,15 @@ PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IN PRO
   - [x] Expired stories (expires_at <= now()) and PRIVATE stories from other users (including friends) are strictly blocked by all backend APIs
   - [x] Authors can manually delete active stories early freeing a slot with best-effort Cloudinary cleanup, and Hybrid Account Deletion hard-deletes authored stories and assets
 
-#### `[PLANNED]` `[FEATURE]` FEAT-002: Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-002: Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
 - **Objective:** Build the Newsfeed Story Tray below the post composer matching docs/design/references/stories-my-day-reference.jpg, Image-only (no captions/overlays) & 3-gradient Text Story creator (<=280 chars: OCEAN_BLUE, SUNSET_CORAL, MIDNIGHT_SLATE), and responsive desktop/mobile Slideshow Story Viewer with 5s auto-advance, pause/resume, viewer list, manual delete, and /stories/[id] deep-link route.
 - **Depends on:** FEAT-001
+- **Completed at:** `2026-12-04T04:31:11Z`
 - **Acceptance Criteria:**
-  - [ ] Newsfeed Story Tray renders Create story card, Your story card when active, and grouped user story cards ordered unseen-first then newest matching the reference image
-  - [ ] Users can publish Image-only stories (zero captions/overlays) and Text stories (<=280 chars) using any of the 3 high-contrast gradient presets, and are blocked when already at 3 active stories
-  - [ ] Multiple active stories from one user group into one card and play sequentially in the responsive Slideshow Viewer with 5s top progress bars, pause/resume, story/user navigation, and author delete/viewer list
-  - [ ] Dedicated /stories/[id] deep-link route emits noindex, nofollow and renders proper loading, empty, error, and expired states on desktop and mobile
+  - [x] Newsfeed Story Tray renders Create story card, Your story card when active, and grouped user story cards ordered unseen-first then newest matching the reference image
+  - [x] Users can publish Image-only stories (zero captions/overlays) and Text stories (<=280 chars) using any of the 3 high-contrast gradient presets, and are blocked when already at 3 active stories
+  - [x] Multiple active stories from one user group into one card and play sequentially in the responsive Slideshow Viewer with 5s top progress bars, pause/resume, story/user navigation, and author delete/viewer list
+  - [x] Dedicated /stories/[id] deep-link route emits noindex, nofollow and renders proper loading, empty, error, and expired states on desktop and mobile
 
 #### `[PLANNED]` `[FEATURE]` FEAT-003: Story Heart Reactions, Messenger Reply Snapshots & Notifications
 - **Objective:** Implement per-story non-self Heart toggle API/UI, deduplicated STORY_HEART and retry-safe STORY_REPLY real-time notifications over rt:events:notification, Story Reply flow creating messages inside existing 1-on-1 DIRECT chats (messages.story_id + has_story_snapshot) via rt:events:message, clickable native Messenger story snapshots, and deterministic Story expired vs Story unavailable fallback states.

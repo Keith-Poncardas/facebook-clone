@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LIMITS } from '@repo/shared';
 import { Compass, Loader2, Newspaper, Users } from 'lucide-react';
+import { StoryTray } from '@/components/stories/story-tray';
+import { createEmptyStoryFeed } from '@/components/stories/story-preset-utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
@@ -11,6 +13,7 @@ import {
   type PostDto,
   type SharePostMutationResult,
 } from '@/lib/post-types';
+import { type StoryFeedResponseDto } from '@/lib/story-types';
 import { PostCard } from './post-card';
 import { PostComposer, type PostComposerUser } from './post-composer';
 
@@ -18,9 +21,15 @@ export interface NewsfeedViewProps {
   user: PostComposerUser;
   initialPosts: PostDto[];
   initialNextCursor: string | null;
+  initialStoryFeed?: StoryFeedResponseDto;
 }
 
-export function NewsfeedView({ user, initialPosts, initialNextCursor }: NewsfeedViewProps) {
+export function NewsfeedView({
+  user,
+  initialPosts,
+  initialNextCursor,
+  initialStoryFeed,
+}: NewsfeedViewProps) {
   const [posts, setPosts] = useState<PostDto[]>(initialPosts);
   const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -157,6 +166,11 @@ export function NewsfeedView({ user, initialPosts, initialNextCursor }: Newsfeed
   return (
     <div className="space-y-4">
       <PostComposer user={user} onPostCreated={handlePostCreated} />
+
+      <StoryTray
+        currentUser={user}
+        initialFeed={initialStoryFeed ?? createEmptyStoryFeed()}
+      />
 
       {posts.length === 0 ? (
         <EmptyState

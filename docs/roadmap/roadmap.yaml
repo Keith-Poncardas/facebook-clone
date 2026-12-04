@@ -663,7 +663,7 @@ phases:
       and /stories/[id] deep-link route.'
     depends_on:
     - FEAT-001
-    status: PLANNED
+    status: IMPLEMENTED
     acceptance_criteria:
     - Newsfeed Story Tray renders Create story card, Your story card when active,
       and grouped user story cards ordered unseen-first then newest matching the reference
@@ -676,6 +676,8 @@ phases:
       story/user navigation, and author delete/viewer list
     - Dedicated /stories/[id] deep-link route emits noindex, nofollow and renders
       proper loading, empty, error, and expired states on desktop and mobile
+    started_at: '2026-12-04T03:54:14Z'
+    completed_at: '2026-12-04T04:31:11Z'
   - id: FEAT-003
     kind: feature
     slug: story-heart-reactions-messenger-reply-snapshots-notifications

@@ -28,6 +28,7 @@ export const ROBOTS_DISALLOW_PATHS = [
   '/notifications',
   '/search',
   '/settings',
+  '/stories',
   '/api',
   '/auth',
 ] as const;
