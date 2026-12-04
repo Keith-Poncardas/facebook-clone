@@ -33,12 +33,22 @@ test.describe('Authentication & protected routes E2E', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('redirects unauthenticated /feed to /auth/sign-in and returns 401 on /api/me', async ({
+  test('redirects unauthenticated /, legacy /feed, and protected routes properly and returns 401 on /api/me', async ({
     page,
     request,
   }) => {
+    await page.goto('/', { waitUntil: 'load' });
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
+
+    const legacyFeedRes = await request.get('/feed', { maxRedirects: 0 });
+    expect(legacyFeedRes.status()).toBe(308);
+    expect(legacyFeedRes.headers()['location']).toMatch(/^\/$|^https?:\/\/[^/]+\/$/);
+
     await page.goto('/feed', { waitUntil: 'load' });
-    await expect(page).toHaveURL(/\/auth\/sign-in\?callbackUrl=%2Ffeed/);
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
+
+    await page.goto('/messages', { waitUntil: 'load' });
+    await expect(page).toHaveURL(/\/auth\/sign-in\?callbackUrl=%2Fmessages$/);
 
     const meRes = await request.get('/api/me');
     expect(meRes.status()).toBe(401);

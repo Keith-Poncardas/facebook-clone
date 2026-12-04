@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
     back: vi.fn(),
   }),
-  usePathname: () => '/feed',
+  usePathname: () => '/',
   redirect: vi.fn(),
 }));
 
@@ -479,9 +479,7 @@ describe('Stories UI — StoryTray, StoryCreatorDialog, StoryViewer & Fallbacks'
 
     rerender(<StoryStateCard variant="unavailable" />);
     expect(screen.getByRole('heading', { name: 'Story unavailable' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Back to Newsfeed/i }).getAttribute('href')).toBe(
-      '/feed',
-    );
+    expect(screen.getByRole('link', { name: /Back to Newsfeed/i }).getAttribute('href')).toBe('/');
   });
 
   it('AC-7: /stories/[id] maps 410 -> Story expired and 403/404 -> neutral Story unavailable', async () => {

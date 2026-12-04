@@ -1,10 +1,10 @@
 ---
 artifact: database-erd
 status: approved
-version: 3
-updated_at: '2026-12-03T17:46:52Z'
+version: 4
+updated_at: '2026-12-04T07:39:41Z'
 upstream_hashes:
-  project_context: b2e73bb03c5a32a9ce9b942ce946cfa56ae848606157c6e5e8a221a885ccf253
+  project_context: b8eb80d24a2d0115778b3b89dbe84512b772f3c8b07b5a872a3f648f02fc75f0
 ---
 
 # Database Entity Relationship Diagram (ERD)

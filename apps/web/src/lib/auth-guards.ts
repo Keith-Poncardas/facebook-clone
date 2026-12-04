@@ -35,7 +35,7 @@ type SessionResolver = {
  */
 export function sanitizeCallbackUrl(
   rawUrl: string | null | undefined,
-  fallback = '/feed',
+  fallback = '/',
 ): string {
   if (!rawUrl) {
     return fallback;
@@ -119,15 +119,19 @@ export const getServerSession = cache(async (): Promise<ActiveSession | null> =>
 
 /**
  * Guard for protected Next.js App Router pages. Redirects unauthenticated visitors
- * cleanly to `/auth/sign-in` with a sanitized relative `callbackUrl`.
+ * cleanly to `/auth/sign-in` (omitting `callbackUrl` for `/` since `/` is the default
+ * post-login destination, and passing a sanitized relative `callbackUrl` otherwise).
  */
 export async function requirePageSession(
-  callbackUrl = '/feed',
+  callbackUrl = '/',
   sessionLoader: () => Promise<ActiveSession | null> = getServerSession,
 ): Promise<ActiveSession> {
   const active = await sessionLoader();
   if (!active) {
-    const safeCallback = sanitizeCallbackUrl(callbackUrl, '/feed');
+    const safeCallback = sanitizeCallbackUrl(callbackUrl, '/');
+    if (safeCallback === '/') {
+      redirect('/auth/sign-in');
+    }
     redirect(`/auth/sign-in?callbackUrl=${encodeURIComponent(safeCallback)}`);
   }
   return active;

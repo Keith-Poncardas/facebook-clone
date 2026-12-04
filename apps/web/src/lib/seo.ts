@@ -149,32 +149,6 @@ export function buildRootMetadata(siteUrl?: string): Metadata {
   };
 }
 
-export function buildHomeMetadata(siteUrl?: string): Metadata {
-  const canonicalUrl = buildCanonicalUrl('/', siteUrl);
-
-  return {
-    title: APP_NAME,
-    description: DEFAULT_SITE_DESCRIPTION,
-    alternates: {
-      canonical: '/',
-    },
-    openGraph: {
-      type: 'website',
-      url: canonicalUrl,
-      siteName: APP_NAME,
-      locale: 'en_US',
-      title: APP_NAME,
-      description: DEFAULT_SITE_DESCRIPTION,
-    },
-    twitter: {
-      card: 'summary',
-      title: APP_NAME,
-      description: DEFAULT_SITE_DESCRIPTION,
-    },
-    robots: INDEX_FOLLOW_ROBOTS,
-  };
-}
-
 export function buildProfileMetadata(
   profile: PublicUserProfile | null,
   siteUrl?: string,

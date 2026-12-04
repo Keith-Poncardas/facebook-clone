@@ -106,10 +106,12 @@ describe('theme utilities & nav helpers', () => {
   });
 
   it('matches active navigation paths and formats unread badges safely', () => {
-    expect(isNavItemActive('/feed', '/feed')).toBe(true);
+    expect(isNavItemActive('/', '/')).toBe(true);
+    expect(isNavItemActive('/friends', '/')).toBe(false);
+    expect(isNavItemActive('/messages/123', '/')).toBe(false);
     expect(isNavItemActive('/messages/123', '/messages')).toBe(true);
     expect(isNavItemActive('/friends-extra', '/friends')).toBe(false);
-    expect(isNavItemActive(null, '/feed')).toBe(false);
+    expect(isNavItemActive(null, '/')).toBe(false);
 
     expect(formatBadgeCount(0)).toBeNull();
     expect(formatBadgeCount(-5)).toBeNull();

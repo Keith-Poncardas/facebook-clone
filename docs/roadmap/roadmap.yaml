@@ -2,9 +2,9 @@ metadata:
   artifact: roadmap
   status: approved
   version: 2
-  updated_at: '2026-12-03T17:46:53Z'
+  updated_at: '2026-12-04T07:39:41Z'
   upstream_hashes:
-    project_context: b2e73bb03c5a32a9ce9b942ce946cfa56ae848606157c6e5e8a221a885ccf253
+    project_context: b8eb80d24a2d0115778b3b89dbe84512b772f3c8b07b5a872a3f648f02fc75f0
     database: 71d1dc0cc39c52a5f8087f0a06061e38dc6cf26b294f8eef58c5489da05b1d32
 phases:
 - id: PHASE-1
@@ -730,3 +730,19 @@ phases:
       cap, 24h expiry, reactions, chat reply snapshots, and fallback states
     started_at: '2026-12-04T04:59:36Z'
     completed_at: '2026-12-04T05:57:13Z'
+- id: FIXES
+  title: Bug Fixes & Maintenance
+  milestone: Verified bug fixes and regression safeguards.
+  status: IMPLEMENTED
+  specs:
+  - id: FIX-001
+    kind: fix
+    slug: remove-development-landing-page-and-serve-newsfeed-at-root-route
+    title: Remove Development Landing Page and Serve Newsfeed at Root Route
+    objective: Root / renders obsolete static landing page instead of authenticated
+      Newsfeed or unauthenticated sign-in redirect -> apps/web/src/app/page.tsx serves
+      dev landing card while Newsfeed lives at /feed and guards/links default to /feed
+    depends_on: []
+    status: IMPLEMENTED
+    started_at: '2026-12-04T07:14:38Z'
+    completed_at: '2026-12-04T07:39:40Z'

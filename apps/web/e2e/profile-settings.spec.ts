@@ -31,7 +31,7 @@ test.describe('User Profiles, Settings & Account Deletion E2E', () => {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL(/\/feed/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
 
     // 2. Visit /u/[username] in a fresh unauthenticated context and assert zero email leakage
     const publicContext = await browser.newContext({

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Foundation smoke tests', () => {
-  test('renders landing page cleanly without console errors or horizontal overflow', async ({
+  test('redirects unauthenticated / cleanly to /auth/sign-in without console errors or horizontal overflow', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -19,10 +19,11 @@ test.describe('Foundation smoke tests', () => {
     const response = await page.goto('/', { waitUntil: 'load' });
     expect(response).not.toBeNull();
     expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
 
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: /check api health/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^sign in$/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /check api health/i })).toHaveCount(0);
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -32,8 +33,22 @@ test.describe('Foundation smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('returns baseline security headers on / and /api/health', async ({ request }) => {
-    for (const path of ['/', '/api/health']) {
+  test('returns baseline security headers on /, /auth/sign-in, and /api/health', async ({
+    request,
+  }) => {
+    const rootRedirect = await request.get('/', { maxRedirects: 0 });
+    expect([307, 308]).toContain(rootRedirect.status());
+    expect(rootRedirect.headers()['location']).toMatch(/\/auth\/sign-in$/);
+
+    const rootHeaders = rootRedirect.headers();
+    expect(rootHeaders['content-security-policy']).toContain("default-src 'self'");
+    expect(rootHeaders['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(rootHeaders['x-frame-options']).toBe('DENY');
+    expect(rootHeaders['x-content-type-options']).toBe('nosniff');
+    expect(rootHeaders['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(rootHeaders['permissions-policy']).toContain('camera=()');
+
+    for (const path of ['/auth/sign-in', '/api/health']) {
       const response = await request.get(path);
       expect(response.status()).toBe(200);
 
