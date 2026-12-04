@@ -16,6 +16,7 @@ export const REDIS_TTLS = {
   PRESENCE_SECONDS: 60,
   UNREAD_NOTIF_SECONDS: 300,
   PROFILE_CACHE_SECONDS: 60,
+  STORY_REPLY_IDEM_SECONDS: 120,
 } as const;
 
 function sanitizeKeySegment(value: string): string {
@@ -31,6 +32,8 @@ export const REDIS_KEYS = {
   profileCache: (username: string) =>
     `cache:profile:${sanitizeKeySegment(username.toLowerCase())}`,
   betterAuthSession: (token: string) => `ba:session:${sanitizeKeySegment(token)}`,
+  storyReplyIdempotency: (userId: string, storyId: string, clientRequestId: string) =>
+    `story:reply:idem:${sanitizeKeySegment(userId)}:${sanitizeKeySegment(storyId)}:${sanitizeKeySegment(clientRequestId)}`,
 } as const;
 
 export const SOCKET_ROOMS = {

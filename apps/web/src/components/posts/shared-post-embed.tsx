@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getUserInitials } from '@/lib/initials';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { formatPostTimestamp, type SharedPostState } from '@/lib/post-types';
 import { PostPhotoGrid } from './post-photo-grid';
 
@@ -32,7 +31,6 @@ export function SharedPostEmbed({ sharedPost }: SharedPostEmbedProps) {
   }
 
   const original = sharedPost.post;
-  const initials = getUserInitials(original.author.name, original.author.username);
   const timestampLabel = formatPostTimestamp(original.createdAt);
   const originalHref = `/posts/${original.id}`;
 
@@ -42,17 +40,13 @@ export function SharedPostEmbed({ sharedPost }: SharedPostEmbedProps) {
       className="space-y-3 rounded-xl border border-border bg-secondary/20 p-3.5"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <Link
+        <StoryAvatar
+          user={original.author}
           href={`/u/${original.author.username}`}
-          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Avatar className="size-8">
-            {original.author.image ? (
-              <AvatarImage src={original.author.image} alt={original.author.name} />
-            ) : null}
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-          </Avatar>
-        </Link>
+          interactive
+          avatarClassName="size-8"
+          fallbackClassName="text-xs"
+        />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">

@@ -57,6 +57,7 @@ function NotificationTypeBadge({ type }: { type: NotificationType }) {
   switch (type) {
     case 'POST_LIKE':
     case 'COMMENT_LIKE':
+    case 'STORY_HEART':
       return (
         <span
           aria-hidden="true"
@@ -67,6 +68,7 @@ function NotificationTypeBadge({ type }: { type: NotificationType }) {
       );
     case 'POST_COMMENT':
     case 'COMMENT_REPLY':
+    case 'STORY_REPLY':
       return (
         <span
           aria-hidden="true"
@@ -672,7 +674,7 @@ export function NotificationsView({
           >
             {items.map((item) => {
               const actionText = formatNotificationActionText(item.type);
-              const excerpt = item.commentExcerpt ?? item.postExcerpt;
+              const excerpt = item.commentExcerpt ?? item.postExcerpt ?? item.storyExcerpt;
               const isMarking = Boolean(markingIds[item.id]);
 
               return (
@@ -694,7 +696,7 @@ export function NotificationsView({
                     className="flex min-w-0 flex-1 items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="relative mt-0.5 shrink-0">
-                      <Avatar className="size-11">
+                      <Avatar className="size-11" storyRing={item.actor.storyRing ?? 'none'}>
                         {item.actor.image ? (
                           <AvatarImage src={item.actor.image} alt={item.actor.name} />
                         ) : null}

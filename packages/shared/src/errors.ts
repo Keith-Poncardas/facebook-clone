@@ -7,6 +7,7 @@ export const ERROR_CODES = {
   FORBIDDEN: 'FORBIDDEN',
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
+  GONE: 'GONE',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
   RATE_LIMITED: 'RATE_LIMITED',
@@ -96,6 +97,10 @@ export class AppError extends Error {
 
   static conflict(message = 'Resource conflict.'): AppError {
     return new AppError({ statusCode: 409, code: ERROR_CODES.CONFLICT, message });
+  }
+
+  static gone(message = 'Resource is no longer available.'): AppError {
+    return new AppError({ statusCode: 410, code: ERROR_CODES.GONE, message });
   }
 
   static payloadTooLarge(message = 'Request payload exceeds maximum allowed size.'): AppError {

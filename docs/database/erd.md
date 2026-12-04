@@ -1,10 +1,10 @@
 ---
 artifact: database-erd
 status: approved
-version: 2
-updated_at: '2026-12-01T15:19:26Z'
+version: 3
+updated_at: '2026-12-03T17:46:52Z'
 upstream_hashes:
-  project_context: 52024b1cd273917ef4f6a556a2cabe365bdc678a1dce8a2c2b7200d8687f8cc2
+  project_context: b2e73bb03c5a32a9ce9b942ce946cfa56ae848606157c6e5e8a221a885ccf253
 ---
 
 # Database Entity Relationship Diagram (ERD)
@@ -19,6 +19,9 @@ erDiagram
     USERS ||--o| MEDIA_ASSETS : "uses_as_avatar"
     USERS ||--o{ POSTS : "authors"
     USERS ||--o{ POST_LIKES : "likes"
+    USERS ||--o{ STORIES : "authors"
+    USERS ||--o{ STORY_REACTIONS : "hearts"
+    USERS ||--o{ STORY_VIEWS : "views"
     USERS ||--o{ COMMENTS : "authors"
     USERS ||--o{ COMMENT_LIKES : "likes"
     USERS ||--o{ FRIENDSHIPS : "low_user"
@@ -38,6 +41,12 @@ erDiagram
     POSTS ||--o{ COMMENTS : "has"
     POSTS ||--o{ NOTIFICATIONS : "referenced_in"
 
+    STORIES ||--o| MEDIA_ASSETS : "attaches"
+    STORIES ||--o{ STORY_REACTIONS : "receives"
+    STORIES ||--o{ STORY_VIEWS : "tracked_by"
+    STORIES ||--o{ MESSAGES : "replied_in"
+    STORIES ||--o{ NOTIFICATIONS : "referenced_in"
+
     COMMENTS ||--o{ COMMENTS : "parent_of"
     COMMENTS ||--o{ COMMENTS : "root_of"
     COMMENTS ||--o{ COMMENT_LIKES : "receives"
@@ -45,6 +54,7 @@ erDiagram
 
     CONVERSATIONS ||--o{ CONVERSATION_PARTICIPANTS : "includes"
     CONVERSATIONS ||--o{ MESSAGES : "contains"
+    CONVERSATIONS ||--o{ NOTIFICATIONS : "linked_in"
 
     USERS {
         uuid id PK
@@ -102,6 +112,7 @@ erDiagram
         uuid owner_id FK
         enum purpose
         uuid attached_post_id FK
+        uuid attached_story_id FK
         smallint display_order
         varchar cloudinary_public_id UK
         text secure_url
@@ -110,6 +121,30 @@ erDiagram
         integer width
         integer height
         timestamptz created_at
+    }
+
+    STORIES {
+        uuid id PK
+        uuid author_id FK
+        enum type
+        enum visibility
+        uuid media_asset_id FK
+        varchar text_content
+        enum background_style
+        timestamptz expires_at
+        timestamptz created_at
+    }
+
+    STORY_REACTIONS {
+        uuid story_id PK,FK
+        uuid user_id PK,FK
+        timestamptz created_at
+    }
+
+    STORY_VIEWS {
+        uuid story_id PK,FK
+        uuid viewer_id PK,FK
+        timestamptz viewed_at
     }
 
     POSTS {
@@ -192,6 +227,8 @@ erDiagram
         uuid conversation_id FK
         uuid sender_id FK
         text body
+        boolean has_story_snapshot
+        uuid story_id FK
         timestamptz created_at
     }
 
@@ -202,6 +239,8 @@ erDiagram
         enum type
         uuid post_id FK
         uuid comment_id FK
+        uuid story_id FK
+        uuid conversation_id FK
         varchar dedup_key
         boolean is_read
         timestamptz read_at

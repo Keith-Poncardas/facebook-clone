@@ -7,3 +7,4 @@ export * from './messaging.js';
 export * from './notification.js';
 export * from './search.js';
 export * from './social.js';
+export * from './story.js';

@@ -78,8 +78,9 @@ export interface DeleteAccountResult {
  *    or promotes oldest remaining member (joined_at ASC) to ADMIN when no admin remains.
  * 3. Bottom-up (depth 3 -> 2 -> 1) hard-deletes authored leaf comments with zero child replies;
  *    anonymizes remaining parent comments with active replies (author_id=NULL, content=NULL, deleted_at=now).
- * 4. Deletes users row (cascades sessions, accounts, posts, likes, social links, notifications,
- *    media_assets; ON DELETE SET NULL anonymizes messages.sender_id & posts.shared_post_id).
+ * 4. Deletes users row (cascades sessions, accounts, posts, stories, story_reactions, story_views,
+ *    likes, social links, notifications, media_assets [including STORY_IMAGE]; ON DELETE SET NULL
+ *    anonymizes messages.sender_id, detaches messages.story_id, & detaches posts.shared_post_id).
  * 5. Cleans up any DIRECT conversations left with 0 participants.
  *
  * Post-commit (best-effort):

@@ -16,7 +16,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -25,7 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getUserInitials } from '@/lib/initials';
 import {
   formatPostTimestamp,
   POST_VISIBILITY_MAP,
@@ -115,7 +114,6 @@ export function PostCard({
   const [isTogglingLike, setIsTogglingLike] = useState(false);
   const [likeError, setLikeError] = useState<string | null>(null);
 
-  const initials = getUserInitials(post.author.name, post.author.username);
   const timestampLabel = formatPostTimestamp(post.createdAt);
   const postHref = `/posts/${post.id}`;
   const signInHref = `/auth/sign-in?callbackUrl=${encodeURIComponent(postHref)}`;
@@ -198,17 +196,14 @@ export function PostCard({
         {/* Header */}
         <header className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Link
+            <StoryAvatar
+              user={post.author}
+              storyRing={isAuthenticated ? (post.author.storyRing ?? 'none') : 'none'}
               href={`/u/${post.author.username}`}
-              className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Avatar className="size-10">
-                {post.author.image ? (
-                  <AvatarImage src={post.author.image} alt={post.author.name} />
-                ) : null}
-                <AvatarFallback>{initials}</AvatarFallback>
-              </Avatar>
-            </Link>
+              interactive={isAuthenticated}
+              avatarClassName="size-10"
+              testId={`post-avatar-${post.id}`}
+            />
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">

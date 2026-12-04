@@ -3,11 +3,14 @@
  * Zero server-only imports so both Server Components and Client Components can share them.
  */
 
+import type { StoryRingStatus } from '@repo/shared';
+
 export interface CommentAuthorDto {
   id: string;
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface CommentNodeDto {

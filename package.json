@@ -1,7 +1,7 @@
 {
   "name": "facebook-clone",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "engines": {

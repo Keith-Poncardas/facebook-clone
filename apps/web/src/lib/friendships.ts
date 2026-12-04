@@ -41,6 +41,7 @@ import {
   type SocialListItem,
   type ViewerRelationship,
 } from './social-relationships';
+import { getStoryRingStatusMap } from './story-rings';
 
 export type SocialRedisClientLike = Pick<BetterAuthRedisClientLike, 'del'> &
   Partial<RateLimitRedisEvaluator> &
@@ -499,14 +500,17 @@ export async function listUserFriends(
     row.userLowId.toLowerCase() === normalizedTarget ? row.userHighId : row.userLowId,
   );
 
-  const [userRows, relationshipMap] = await Promise.all([
+  const [userRows, relationshipMap, storyRingMap] = await Promise.all([
     db.select(PUBLIC_USER_COLUMNS).from(users).where(inArray(users.id, peerIds)),
     options.viewerId
       ? getViewerRelationshipsMap(db, options.viewerId, peerIds)
       : Promise.resolve(null),
+    getStoryRingStatusMap(db, options.viewerId ?? null, peerIds),
   ]);
 
-  const userById = new Map(userRows.map((u) => [u.id.toLowerCase(), serializePublicUser(u)]));
+  const userById = new Map(
+    userRows.map((u) => [u.id.toLowerCase(), serializePublicUser(u, storyRingMap[u.id] ?? 'none')]),
+  );
 
   const items: SocialListItem[] = [];
   for (const row of pageRows) {
@@ -613,12 +617,15 @@ export async function listPendingFriendRequests(
     row.userLowId.toLowerCase() === normalizedUser ? row.userHighId : row.userLowId,
   );
 
-  const [userRows, relationshipMap] = await Promise.all([
+  const [userRows, relationshipMap, storyRingMap] = await Promise.all([
     db.select(PUBLIC_USER_COLUMNS).from(users).where(inArray(users.id, peerIds)),
     getViewerRelationshipsMap(db, normalizedUser, peerIds),
+    getStoryRingStatusMap(db, normalizedUser, peerIds),
   ]);
 
-  const userById = new Map(userRows.map((u) => [u.id.toLowerCase(), serializePublicUser(u)]));
+  const userById = new Map(
+    userRows.map((u) => [u.id.toLowerCase(), serializePublicUser(u, storyRingMap[u.id] ?? 'none')]),
+  );
 
   const items: SocialListItem[] = [];
   for (const row of pageRows) {

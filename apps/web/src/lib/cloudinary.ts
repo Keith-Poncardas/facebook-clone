@@ -87,6 +87,14 @@ function getUploadPolicyForPurpose(purpose: MediaPurpose, ownerId: string): {
     };
   }
 
+  if (purpose === 'STORY_IMAGE') {
+    return {
+      folder: `socialbook/stories/${safeOwnerSegment}`,
+      allowedFormats: 'jpg,png,webp',
+      transformation: 'c_limit,w_1440,h_2560,q_auto:good',
+    };
+  }
+
   return {
     folder: `socialbook/posts/${safeOwnerSegment}`,
     allowedFormats: 'jpg,png,webp,gif',

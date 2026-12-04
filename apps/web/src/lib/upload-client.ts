@@ -1,4 +1,10 @@
-import { LIMITS, POST_IMAGE_MIME_TYPES, type PostImageMimeType } from '@repo/shared';
+import {
+  LIMITS,
+  POST_IMAGE_MIME_TYPES,
+  type PostImageMimeType,
+  STORY_IMAGE_MIME_TYPES,
+  type StoryImageMimeType,
+} from '@repo/shared';
 
 export interface UploadedPostImage {
   id: string;
@@ -9,6 +15,7 @@ export interface UploadedPostImage {
 }
 
 const ALLOWED_POST_IMAGE_MIMES = new Set<string>(POST_IMAGE_MIME_TYPES);
+const ALLOWED_STORY_IMAGE_MIMES = new Set<string>(STORY_IMAGE_MIME_TYPES);
 
 export function validatePostImageFileClient(file: File): string | null {
   if (!ALLOWED_POST_IMAGE_MIMES.has(file.type)) {
@@ -21,6 +28,67 @@ export function validatePostImageFileClient(file: File): string | null {
     return `"${file.name}" exceeds the 4 MB post image limit.`;
   }
   return null;
+}
+
+export function validateStoryImageFileClient(file: File): string | null {
+  if (!ALLOWED_STORY_IMAGE_MIMES.has(file.type)) {
+    return `"${file.name}" is not a supported story image format (JPEG, PNG, or WebP only; GIFs are not supported).`;
+  }
+  if (file.size <= 0) {
+    return `"${file.name}" is empty.`;
+  }
+  if (file.size > LIMITS.STORY_IMAGE_MAX_BYTES) {
+    return `"${file.name}" exceeds the 4 MB story image limit.`;
+  }
+  return null;
+}
+
+/**
+ * Uploads a single story image via `POST /api/uploads` (`purpose: 'STORY_IMAGE'`),
+ * enforcing JPEG/PNG/WebP only (no GIF) and staying under Vercel's 4.5 MB payload cap (ADR-006).
+ */
+export async function uploadStoryImage(
+  file: File,
+  fetchImpl: typeof fetch = fetch,
+): Promise<UploadedPostImage> {
+  const validationError = validateStoryImageFileClient(file);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('purpose', 'STORY_IMAGE');
+
+  const response = await fetchImpl('/api/uploads', {
+    method: 'POST',
+    body: formData,
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    asset?: {
+      id: string;
+      secureUrl: string;
+      mimeType: StoryImageMimeType;
+      width: number | null;
+      height: number | null;
+    };
+    error?: { message?: string };
+  } | null;
+
+  if (!response.ok || !payload?.asset) {
+    throw new Error(
+      payload?.error?.message ?? `Failed to upload "${file.name}". Please try again.`,
+    );
+  }
+
+  return {
+    id: payload.asset.id,
+    secureUrl: payload.asset.secureUrl,
+    mimeType: payload.asset.mimeType,
+    width: payload.asset.width,
+    height: payload.asset.height,
+  };
 }
 
 /**

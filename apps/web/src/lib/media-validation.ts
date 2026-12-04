@@ -104,7 +104,7 @@ export interface ValidatedImageUpload {
 export function validateImageUpload(input: ValidateImageUploadInput): ValidatedImageUpload {
   const purposeResult = mediaPurposeSchema.safeParse(input.purpose);
   if (!purposeResult.success) {
-    throw AppError.badRequest('Upload purpose must be either POST_IMAGE or AVATAR.');
+    throw AppError.badRequest('Upload purpose must be POST_IMAGE, AVATAR, or STORY_IMAGE.');
   }
 
   const purpose = purposeResult.data;
@@ -115,9 +115,18 @@ export function validateImageUpload(input: ValidateImageUploadInput): ValidatedI
   }
 
   const maxBytes =
-    purpose === 'AVATAR' ? LIMITS.AVATAR_IMAGE_MAX_BYTES : LIMITS.POST_IMAGE_MAX_BYTES;
+    purpose === 'AVATAR'
+      ? LIMITS.AVATAR_IMAGE_MAX_BYTES
+      : purpose === 'STORY_IMAGE'
+        ? LIMITS.STORY_IMAGE_MAX_BYTES
+        : LIMITS.POST_IMAGE_MAX_BYTES;
   if (byteSize > maxBytes) {
-    const label = purpose === 'AVATAR' ? 'Avatar images must be at most 2 MB.' : 'Post images must be at most 4 MB.';
+    const label =
+      purpose === 'AVATAR'
+        ? 'Avatar images must be at most 2 MB.'
+        : purpose === 'STORY_IMAGE'
+          ? 'Story images must be at most 4 MB.'
+          : 'Post images must be at most 4 MB.';
     throw AppError.payloadTooLarge(label);
   }
 
@@ -138,6 +147,12 @@ export function validateImageUpload(input: ValidateImageUploadInput): ValidatedI
   if (purpose === 'AVATAR' && detectedMime === 'image/gif') {
     throw AppError.unsupportedMediaType(
       'GIF images are not allowed for profile avatars. Use JPEG, PNG, or WebP.',
+    );
+  }
+
+  if (purpose === 'STORY_IMAGE' && detectedMime === 'image/gif') {
+    throw AppError.unsupportedMediaType(
+      'GIF images are not allowed for stories. Use JPEG, PNG, or WebP.',
     );
   }
 

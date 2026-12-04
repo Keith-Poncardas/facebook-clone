@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import type { StoryRingStatus } from '@repo/shared';
 import { CalendarDays, MessageCircle, Pencil, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -16,7 +17,6 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getUserInitials } from '@/lib/initials';
 import { type PublicUserProfile } from '@/lib/profiles';
 import {
   type PaginatedSocialList,
@@ -33,6 +33,7 @@ export interface ProfileSocialPanelProps {
   isOwnProfile: boolean;
   isAuthenticated: boolean;
   initialRelationship?: ViewerRelationship | null;
+  initialStoryRingStatus?: StoryRingStatus;
 }
 
 function formatJoinDate(isoDate: string): string {
@@ -67,6 +68,7 @@ export function ProfileSocialPanel({
   isOwnProfile,
   isAuthenticated,
   initialRelationship = null,
+  initialStoryRingStatus = 'none',
 }: ProfileSocialPanelProps) {
   const router = useRouter();
   const [relationship, setRelationship] = useState<ViewerRelationship | null>(initialRelationship);
@@ -80,7 +82,6 @@ export function ProfileSocialPanel({
   const [listLoadingMore, setListLoadingMore] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
-  const initials = getUserInitials(profile.name, profile.username);
   const joinLabel = formatJoinDate(profile.createdAt);
 
   function handleProfileRelationshipChange(next: ViewerRelationship, prev: ViewerRelationship) {
@@ -190,10 +191,14 @@ export function ProfileSocialPanel({
       <Card>
         <CardContent className="p-5 sm:p-6">
           <div className="flex min-w-0 items-center gap-4">
-            <Avatar className="size-20 shrink-0 border-2 border-border sm:size-22">
-              {profile.image ? <AvatarImage src={profile.image} alt={profile.name} /> : null}
-              <AvatarFallback className="text-xl sm:text-2xl">{initials}</AvatarFallback>
-            </Avatar>
+            <StoryAvatar
+              user={profile}
+              storyRing={isAuthenticated ? initialStoryRingStatus : 'none'}
+              interactive={isAuthenticated}
+              avatarClassName="size-20 shrink-0 border-2 border-border sm:size-22"
+              fallbackClassName="text-xl sm:text-2xl"
+              testId="profile-story-avatar"
+            />
 
             <div className="min-w-0 flex-1 space-y-1">
               <h1 className="break-words text-xl font-bold tracking-tight text-foreground sm:text-2xl">

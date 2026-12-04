@@ -153,7 +153,13 @@ export function ConversationList({
                     : '';
 
               const previewText = conv.lastMessage
-                ? `${previewPrefix}${conv.lastMessage.body}`
+                ? conv.lastMessage.hasStorySnapshot
+                  ? conv.lastMessage.senderId === currentUserId
+                    ? `You replied to a story: ${conv.lastMessage.body}`
+                    : conv.type === 'GROUP'
+                      ? `${conv.lastMessage.senderDisplayName} replied to a story: ${conv.lastMessage.body}`
+                      : `Replied to your story: ${conv.lastMessage.body}`
+                  : `${previewPrefix}${conv.lastMessage.body}`
                 : isDirect
                   ? 'Start chatting...'
                   : `${conv.participantCount} members`;
@@ -174,7 +180,11 @@ export function ConversationList({
                   >
                     <span className="relative shrink-0">
                       {isDirect ? (
-                        <Avatar className="size-12">
+                        <Avatar
+                          className="size-12"
+                          storyRing={directOther?.storyRing ?? 'none'}
+                          data-testid={`conversation-avatar-${conv.id}`}
+                        >
                           {directOther?.image ? (
                             <AvatarImage src={directOther.image} alt={conv.displayName} />
                           ) : null}
@@ -194,7 +204,7 @@ export function ConversationList({
                           data-status={directOnline ? 'online' : 'offline'}
                           aria-label={directOnline ? 'Online' : 'Offline'}
                           className={cn(
-                            'absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-card',
+                            'absolute bottom-0 right-0 z-10 size-3 rounded-full ring-2 ring-card',
                             directOnline ? 'bg-emerald-500' : 'bg-muted-foreground/40',
                           )}
                         />

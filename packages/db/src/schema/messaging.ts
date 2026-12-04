@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   pgTable,
@@ -13,6 +14,7 @@ import {
 import { generateUuidV7 } from '../uuid.js';
 import { users } from './auth.js';
 import { conversationTypeEnum, participantRoleEnum } from './enums.js';
+import { stories } from './stories.js';
 
 export const conversations = pgTable(
   'conversations',
@@ -67,10 +69,16 @@ export const messages = pgTable(
       .references(() => conversations.id, { onDelete: 'cascade' }),
     senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
     body: text('body').notNull(),
+    hasStorySnapshot: boolean('has_story_snapshot').notNull().default(false),
+    storyId: uuid('story_id').references(() => stories.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check('messages_body_length_check', sql`char_length(${table.body}) BETWEEN 1 AND 2000`),
+    check(
+      'messages_story_snapshot_check',
+      sql`${table.storyId} IS NULL OR ${table.hasStorySnapshot} = true`,
+    ),
     index('messages_conv_created_id_idx').on(
       table.conversationId,
       table.createdAt.desc(),
@@ -79,5 +87,8 @@ export const messages = pgTable(
     index('messages_sender_id_idx')
       .on(table.senderId)
       .where(sql`${table.senderId} IS NOT NULL`),
+    index('messages_story_id_idx')
+      .on(table.storyId)
+      .where(sql`${table.storyId} IS NOT NULL`),
   ],
 );

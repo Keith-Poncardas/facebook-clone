@@ -3,11 +3,11 @@
 # Development Roadmap
 
 - **Roadmap Status:** `approved` (v2)
-- **Progress:** 17/17 specifications implemented (100%)
+- **Progress:** 21/21 specifications implemented (100%)
 
 | Status | Count |
 |---|---:|
-| IMPLEMENTED | 17 |
+| IMPLEMENTED | 21 |
 | IN PROGRESS | 0 |
 | PLANNED | 0 |
 | BLOCKED | 0 |
@@ -44,6 +44,12 @@ PHASE-5 — Real-Time Infrastructure, Messaging & Notifications  [STATUS: IMPLEM
 PHASE-6 — SEO Optimization, Security Hardening & Production Readiness  [STATUS: IMPLEMENTED]
     [IMPLEMENTED] P6-S1 — Dynamic SEO Metadata, Open Graph, Canonical URLs, Sitemap & Robots
     [IMPLEMENTED] P6-S2 — E2E Regression Suite, Security Verification & Production Readiness
+
+PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators  [STATUS: IMPLEMENTED]
+    [IMPLEMENTED] FEAT-001 — Stories Data Model, Cloudinary Upload Surface & Core Stories API
+    [IMPLEMENTED] FEAT-002 — Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
+    [IMPLEMENTED] FEAT-003 — Story Heart Reactions, Messenger Reply Snapshots & Notifications
+    [IMPLEMENTED] FEAT-004 — Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
 
 ```
 
@@ -225,3 +231,45 @@ PHASE-6 — SEO Optimization, Security Hardening & Production Readiness  [STATUS
   - [x] Full Vitest, Testing Library, and Playwright E2E suites pass across both mobile and desktop viewports
   - [x] Automated security tests confirm authorization isolation, magic-byte upload checks, subtree reply-lock enforcement, and private-data exclusion from crawlers
   - [x] Production build succeeds cleanly for both apps/web and apps/realtime with documented environment configuration
+
+### PHASE-7 — Stories (My Day), Chat Snapshots & Story Indicators (`IMPLEMENTED`)
+**Milestone:** Deliver Stories (My Day), Chat Snapshots & Story Indicators specifications.
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-001: Stories Data Model, Cloudinary Upload Surface & Core Stories API
+- **Objective:** Implement stories, story_reactions, and story_views Drizzle schema/migrations, STORY_IMAGE single-file upload validation in /api/uploads, concurrency-safe max-3 active stories creation, 24h auto-expiry filtering, strict PUBLIC vs author-only PRIVATE backend authorization, grouped feed & view-recording APIs, early manual deletion, and Hybrid Account Deletion cleanup.
+- **Depends on:** None
+- **Completed at:** `2026-12-03T18:17:56Z`
+- **Acceptance Criteria:**
+  - [x] Database schema and migrations enforce IMAGE vs TEXT check constraints, STORY_IMAGE <=4MB JPEG/PNG/WebP (no GIF), and composite PKs on story_reactions and story_views
+  - [x] Concurrent story creation requests strictly enforce max 3 active non-expired stories per user via FOR UPDATE locking
+  - [x] Expired stories (expires_at <= now()) and PRIVATE stories from other users (including friends) are strictly blocked by all backend APIs
+  - [x] Authors can manually delete active stories early freeing a slot with best-effort Cloudinary cleanup, and Hybrid Account Deletion hard-deletes authored stories and assets
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-002: Story Tray, Creator (Image & 3-Style Text) & Slideshow Viewer UI
+- **Objective:** Build the Newsfeed Story Tray below the post composer matching docs/design/references/stories-my-day-reference.jpg, Image-only (no captions/overlays) & 3-gradient Text Story creator (<=280 chars: OCEAN_BLUE, SUNSET_CORAL, MIDNIGHT_SLATE), and responsive desktop/mobile Slideshow Story Viewer with 5s auto-advance, pause/resume, viewer list, manual delete, and /stories/[id] deep-link route.
+- **Depends on:** FEAT-001
+- **Completed at:** `2026-12-04T04:31:11Z`
+- **Acceptance Criteria:**
+  - [x] Newsfeed Story Tray renders Create story card, Your story card when active, and grouped user story cards ordered unseen-first then newest matching the reference image
+  - [x] Users can publish Image-only stories (zero captions/overlays) and Text stories (<=280 chars) using any of the 3 high-contrast gradient presets, and are blocked when already at 3 active stories
+  - [x] Multiple active stories from one user group into one card and play sequentially in the responsive Slideshow Viewer with 5s top progress bars, pause/resume, story/user navigation, and author delete/viewer list
+  - [x] Dedicated /stories/[id] deep-link route emits noindex, nofollow and renders proper loading, empty, error, and expired states on desktop and mobile
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-003: Story Heart Reactions, Messenger Reply Snapshots & Notifications
+- **Objective:** Implement per-story non-self Heart toggle API/UI, deduplicated STORY_HEART and retry-safe STORY_REPLY real-time notifications over rt:events:notification, Story Reply flow creating messages inside existing 1-on-1 DIRECT chats (messages.story_id + has_story_snapshot) via rt:events:message, clickable native Messenger story snapshots, and deterministic Story expired vs Story unavailable fallback states.
+- **Depends on:** FEAT-001, FEAT-002
+- **Completed at:** `2026-12-04T04:56:57Z`
+- **Acceptance Criteria:**
+  - [x] Non-authors can toggle Heart reactions per story without duplicates and authors receive deduplicated real-time STORY_HEART notifications linking to /stories/[storyId]
+  - [x] Story replies automatically send into (or create) the existing 1-on-1 DIRECT chat with a subtle story snapshot and trigger retry-safe STORY_REPLY notifications linking to /messages?c=[conversationId]
+  - [x] Both reply sender and story author see the native story snapshot inside Messenger and can click it to open the original story when still active and permitted
+  - [x] Expired stories display Story expired and deleted or inaccessible stories display Story unavailable instead of broken previews
+
+#### `[IMPLEMENTED]` `[FEATURE]` FEAT-004: Visibility-Aware Story Ring Avatar Indicators & Stories E2E Suite
+- **Objective:** Integrate reusable visibility-aware Story Ring styling into Avatar (blue/primary for unseen active stories, muted/gray when all viewed, none when inaccessible or unauthenticated) across Story Tray, Messenger list & panel, Profiles, Newsfeed/Posts/Comments, and Search/Discover using batched zero-N+1 queries, plus desktop & mobile Playwright E2E regression tests covering all 16 acceptance scenarios.
+- **Depends on:** FEAT-001, FEAT-002, FEAT-003
+- **Completed at:** `2026-12-04T05:57:13Z`
+- **Acceptance Criteria:**
+  - [x] Avatar story ring appears blue/primary for >=1 accessible unseen active story, muted/gray when all accessible active stories are viewed, and absent when no accessible active story exists or viewer is unauthenticated
+  - [x] Story rings strictly enforce PUBLIC vs PRIVATE visibility across Messenger, Profiles, Feed/Posts/Comments, Search/Discover, and Story Tray with batched queries (zero N+1)
+  - [x] Automated unit, integration, and desktop + mobile Playwright E2E tests verify all 16 Stories acceptance criteria including privacy enforcement, 3-story concurrency cap, 24h expiry, reactions, chat reply snapshots, and fallback states

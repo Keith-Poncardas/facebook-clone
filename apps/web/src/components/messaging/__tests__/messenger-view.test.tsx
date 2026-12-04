@@ -560,4 +560,163 @@ describe('MessengerView', () => {
       expect.objectContaining({ cache: 'no-store' }),
     );
   });
+
+  it('FEAT-003: renders clickable available story snapshots, Story expired, Story unavailable, and live incoming story reply snapshots', () => {
+    const activeStoryId = '019501a0-0000-7000-8000-000000000601';
+    const liveStoryId = '019501a0-0000-7000-8000-000000000602';
+
+    const storyMessages: MessageDto[] = [
+      {
+        id: '019501a0-0000-7000-8000-000000000503',
+        conversationId: CONV_DM,
+        senderId: USER_B,
+        sender: { id: USER_B, name: 'Bob Builder', username: 'bob_b', image: null },
+        senderDisplayName: 'Bob Builder',
+        body: 'Deleted story reply',
+        hasStorySnapshot: true,
+        storySnapshot: {
+          status: 'unavailable',
+          storyId: null,
+          authorId: null,
+          authorName: null,
+          authorUsername: null,
+          type: null,
+          imageUrl: null,
+          textContent: null,
+          backgroundStyle: null,
+          expiresAt: null,
+        },
+        createdAt: '2026-12-04T06:03:00.000Z',
+      },
+      {
+        id: '019501a0-0000-7000-8000-000000000502',
+        conversationId: CONV_DM,
+        senderId: USER_A,
+        sender: { id: USER_A, name: 'Alice Admin', username: 'alice_a', image: null },
+        senderDisplayName: 'Alice Admin',
+        body: 'Expired story reply',
+        hasStorySnapshot: true,
+        storySnapshot: {
+          status: 'expired',
+          storyId: '019501a0-0000-7000-8000-000000000699',
+          authorId: USER_B,
+          authorName: 'Bob Builder',
+          authorUsername: 'bob_b',
+          type: null,
+          imageUrl: null,
+          textContent: null,
+          backgroundStyle: null,
+          expiresAt: '2026-12-03T06:00:00.000Z',
+        },
+        createdAt: '2026-12-04T06:02:00.000Z',
+      },
+      {
+        id: '019501a0-0000-7000-8000-000000000501',
+        conversationId: CONV_DM,
+        senderId: USER_B,
+        sender: { id: USER_B, name: 'Bob Builder', username: 'bob_b', image: null },
+        senderDisplayName: 'Bob Builder',
+        body: 'Love your photo!',
+        hasStorySnapshot: true,
+        storySnapshot: {
+          status: 'available',
+          storyId: activeStoryId,
+          authorId: USER_A,
+          authorName: 'Alice Admin',
+          authorUsername: 'alice_a',
+          type: 'IMAGE',
+          imageUrl: 'https://res.cloudinary.com/demo/image/upload/story-1.webp',
+          textContent: null,
+          backgroundStyle: null,
+          expiresAt: '2026-12-05T06:00:00.000Z',
+        },
+        createdAt: '2026-12-04T06:01:00.000Z',
+      },
+    ];
+
+    render(
+      <MessengerView
+        currentUser={{
+          id: USER_A,
+          name: 'Alice Admin',
+          username: 'alice_a',
+          image: null,
+        }}
+        initialConversations={[
+          {
+            ...DM_CONVERSATION,
+            lastMessage: {
+              id: storyMessages[0]!.id,
+              senderId: USER_B,
+              senderDisplayName: 'Bob Builder',
+              body: 'Deleted story reply',
+              hasStorySnapshot: true,
+              createdAt: storyMessages[0]!.createdAt,
+            },
+          },
+        ]}
+        initialNextCursor={null}
+        initialTotalUnread={0}
+        initialSelectedConversationId={CONV_DM}
+        initialSelectedMessages={storyMessages}
+        initialSelectedMessagesCursor={null}
+      />,
+    );
+
+    // Sidebar displays story-reply context prefix
+    expect(
+      within(screen.getByTestId(`conversation-item-${CONV_DM}`)).getByText(
+        /Replied to your story: Deleted story reply/i,
+      ),
+    ).toBeTruthy();
+
+    // Available snapshot links directly to /stories/[id]
+    const activeLink = screen.getByTestId(
+      'story-snapshot-link-019501a0-0000-7000-8000-000000000501',
+    );
+    expect(activeLink.getAttribute('href')).toBe(`/stories/${activeStoryId}`);
+
+    // Expired & unavailable snapshots render distinct non-clickable fallback cards
+    expect(
+      screen.getByTestId('story-snapshot-expired-019501a0-0000-7000-8000-000000000502'),
+    ).toHaveTextContent('Story expired');
+    expect(
+      screen.getByTestId('story-snapshot-unavailable-019501a0-0000-7000-8000-000000000503'),
+    ).toHaveTextContent('Story unavailable');
+
+    // Live Socket.IO story reply renders its clickable TEXT story snapshot immediately without refresh
+    act(() => {
+      for (const cb of listeners.messageNew) {
+        cb({
+          id: '019501a0-0000-7000-8000-000000000504',
+          conversationId: CONV_DM,
+          senderId: USER_B,
+          senderName: 'Bob Builder',
+          senderUsername: 'bob_b',
+          senderImage: null,
+          body: 'Live story reply!',
+          hasStorySnapshot: true,
+          storySnapshot: {
+            status: 'available',
+            storyId: liveStoryId,
+            authorId: USER_A,
+            authorName: 'Alice Admin',
+            authorUsername: 'alice_a',
+            type: 'TEXT',
+            imageUrl: null,
+            textContent: 'Big news today',
+            backgroundStyle: 'SUNSET_CORAL',
+            expiresAt: '2026-12-05T07:00:00.000Z',
+          },
+          createdAt: '2026-12-04T06:04:00.000Z',
+        });
+      }
+    });
+
+    const liveLink = screen.getByTestId(
+      'story-snapshot-link-019501a0-0000-7000-8000-000000000504',
+    );
+    expect(liveLink.getAttribute('href')).toBe(`/stories/${liveStoryId}`);
+    expect(liveLink.textContent).toContain('Big news today');
+  });
 });

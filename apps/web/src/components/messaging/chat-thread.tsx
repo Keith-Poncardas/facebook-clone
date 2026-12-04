@@ -4,6 +4,7 @@ import * as React from 'react';
 import { LIMITS, type PresenceStatus } from '@repo/shared';
 import { AlertCircle, ArrowLeft, Info, Send, Users } from 'lucide-react';
 import Link from 'next/link';
+import { StoryAvatar } from '@/components/stories/story-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,8 +14,10 @@ import {
   type ConversationSummaryDto,
   DELETED_USER_DISPLAY_NAME,
   type MessageDto,
+  type MessageStorySnapshotDto,
 } from '@/lib/messaging-types';
 import { cn } from '@/lib/utils';
+import { StorySnapshotCard } from './story-snapshot-card';
 
 export interface TypingParticipant {
   userId: string;
@@ -46,8 +49,28 @@ export interface ChatThreadProps {
 const MAX_SEEN_AVATARS = 5;
 const MESSAGE_GROUP_WINDOW_MS = 2 * 60 * 1000;
 
+const UNAVAILABLE_STORY_SNAPSHOT: MessageStorySnapshotDto = {
+  status: 'unavailable',
+  storyId: null,
+  authorId: null,
+  authorName: null,
+  authorUsername: null,
+  type: null,
+  imageUrl: null,
+  textContent: null,
+  backgroundStyle: null,
+  expiresAt: null,
+};
+
+function hasStorySnapshotPreview(msg: MessageDto | null): boolean {
+  return Boolean(msg && (msg.hasStorySnapshot || msg.storySnapshot));
+}
+
 function isSameSenderBurst(a: MessageDto | null, b: MessageDto | null): boolean {
   if (!a || !b || a.senderId === null || b.senderId === null) {
+    return false;
+  }
+  if (hasStorySnapshotPreview(a) || hasStorySnapshotPreview(b)) {
     return false;
   }
   if (a.senderId !== b.senderId) {
@@ -292,14 +315,21 @@ export function ChatThread({
 
           <span className="relative shrink-0">
             {isDirect ? (
-              <Avatar className="size-10">
-                {directOther?.image ? (
-                  <AvatarImage src={directOther.image} alt={conversation.displayName} />
-                ) : null}
-                <AvatarFallback>
-                  {getUserInitials(conversation.displayName, directOther?.username ?? 'DU')}
-                </AvatarFallback>
-              </Avatar>
+              directOther ? (
+                <StoryAvatar
+                  user={directOther}
+                  storyRing={directOther.storyRing ?? 'none'}
+                  interactive
+                  avatarClassName="size-10"
+                  testId="active-chat-avatar"
+                />
+              ) : (
+                <Avatar className="size-10" data-testid="active-chat-avatar">
+                  <AvatarFallback>
+                    {getUserInitials(conversation.displayName, 'DU')}
+                  </AvatarFallback>
+                </Avatar>
+              )
             ) : (
               <span className="flex size-10 items-center justify-center rounded-full bg-primary/15 text-primary">
                 <Users className="size-5" aria-hidden="true" />
@@ -312,7 +342,7 @@ export function ChatThread({
                 data-status={directOnline ? 'online' : 'offline'}
                 aria-label={directOnline ? 'Online' : 'Offline'}
                 className={cn(
-                  'absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-card',
+                  'pointer-events-none absolute bottom-0 right-0 z-10 size-2.5 rounded-full ring-2 ring-card',
                   directOnline ? 'bg-emerald-500' : 'bg-muted-foreground/40',
                 )}
               />
@@ -458,6 +488,15 @@ export function ChatThread({
                       isOwn ? 'items-end' : 'items-start',
                     )}
                   >
+                    {msg.storySnapshot || msg.hasStorySnapshot ? (
+                      <StorySnapshotCard
+                        snapshot={msg.storySnapshot ?? UNAVAILABLE_STORY_SNAPSHOT}
+                        isOwn={isOwn}
+                        currentUserId={currentUserId}
+                        messageId={msg.id}
+                      />
+                    ) : null}
+
                     <div
                       title={formattedTime || undefined}
                       className={cn(

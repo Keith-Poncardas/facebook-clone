@@ -17,6 +17,7 @@ import {
 import { generateUuidV7 } from '../uuid.js';
 import { users } from './auth.js';
 import { mediaPurposeEnum, postVisibilityEnum } from './enums.js';
+import { stories } from './stories.js';
 
 export const posts = pgTable(
   'posts',
@@ -79,6 +80,9 @@ export const mediaAssets = pgTable(
     attachedPostId: uuid('attached_post_id').references(() => posts.id, {
       onDelete: 'cascade',
     }),
+    attachedStoryId: uuid('attached_story_id').references((): AnyPgColumn => stories.id, {
+      onDelete: 'set null',
+    }),
     displayOrder: smallint('display_order'),
     cloudinaryPublicId: varchar('cloudinary_public_id', { length: 255 }).notNull().unique(),
     secureUrl: text('secure_url').notNull(),
@@ -91,15 +95,22 @@ export const mediaAssets = pgTable(
   (table) => [
     check(
       'media_assets_byte_size_check',
-      sql`${table.byteSize} > 0 AND ((${table.purpose} = 'POST_IMAGE' AND ${table.byteSize} <= 4194304) OR (${table.purpose} = 'AVATAR' AND ${table.byteSize} <= 2097152))`,
+      sql`${table.byteSize} > 0 AND ((${table.purpose} IN ('POST_IMAGE', 'STORY_IMAGE') AND ${table.byteSize} <= 4194304) OR (${table.purpose} = 'AVATAR' AND ${table.byteSize} <= 2097152))`,
+    ),
+    check(
+      'media_assets_single_owner_attach_check',
+      sql`NOT (${table.attachedPostId} IS NOT NULL AND ${table.attachedStoryId} IS NOT NULL)`,
     ),
     check(
       'media_assets_attachment_check',
-      sql`(${table.attachedPostId} IS NULL AND ${table.displayOrder} IS NULL) OR (${table.attachedPostId} IS NOT NULL AND ${table.purpose} = 'POST_IMAGE' AND ${table.displayOrder} BETWEEN 0 AND 3)`,
+      sql`((${table.attachedPostId} IS NULL AND ${table.displayOrder} IS NULL) OR (${table.attachedPostId} IS NOT NULL AND ${table.purpose} = 'POST_IMAGE' AND ${table.displayOrder} BETWEEN 0 AND 3)) AND (${table.attachedStoryId} IS NULL OR ${table.purpose} = 'STORY_IMAGE')`,
     ),
     uniqueIndex('media_assets_post_order_uidx')
       .on(table.attachedPostId, table.displayOrder)
       .where(sql`${table.attachedPostId} IS NOT NULL`),
+    uniqueIndex('media_assets_story_uidx')
+      .on(table.attachedStoryId)
+      .where(sql`${table.attachedStoryId} IS NOT NULL`),
     index('media_assets_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
   ],
 );

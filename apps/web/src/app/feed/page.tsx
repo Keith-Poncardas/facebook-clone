@@ -9,6 +9,7 @@ import { getServerUnreadNotificationsCount } from '@/lib/notifications';
 import { listNewsfeedPosts } from '@/lib/posts';
 import { listDiscoverPeople } from '@/lib/search';
 import { NOINDEX_ROBOTS } from '@/lib/seo';
+import { listStoryFeed } from '@/lib/stories';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,15 +31,21 @@ export default async function FeedPage() {
   };
 
   const db = getDb();
-  const [initialFeed, initialDiscover, unreadMessagesCount, unreadNotificationsCount] =
-    await Promise.all([
-      listNewsfeedPosts({ db }, active.user.id, {
-        limit: LIMITS.DEFAULT_PAGE_SIZE,
-      }),
-      listDiscoverPeople({ db }, active.user.id, { limit: 5 }),
-      getUnreadMessagesCount(db, active.user.id),
-      getServerUnreadNotificationsCount(db, active.user.id),
-    ]);
+  const [
+    initialFeed,
+    initialStoryFeed,
+    initialDiscover,
+    unreadMessagesCount,
+    unreadNotificationsCount,
+  ] = await Promise.all([
+    listNewsfeedPosts({ db }, active.user.id, {
+      limit: LIMITS.DEFAULT_PAGE_SIZE,
+    }),
+    listStoryFeed({ db }, active.user.id),
+    listDiscoverPeople({ db }, active.user.id, { limit: 5 }),
+    getUnreadMessagesCount(db, active.user.id),
+    getServerUnreadNotificationsCount(db, active.user.id),
+  ]);
 
   return (
     <AppShell
@@ -51,6 +58,7 @@ export default async function FeedPage() {
         user={shellUser}
         initialPosts={initialFeed.items}
         initialNextCursor={initialFeed.nextCursor}
+        initialStoryFeed={initialStoryFeed}
       />
     </AppShell>
   );

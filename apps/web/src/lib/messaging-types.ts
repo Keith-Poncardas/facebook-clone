@@ -1,8 +1,13 @@
 import {
   type ConversationType,
+  type MessageStorySnapshotDto,
+  type MessageStorySnapshotStatus,
   type ParticipantRole,
+  type StoryRingStatus,
   uuidSchema,
 } from '@repo/shared';
+
+export type { MessageStorySnapshotDto, MessageStorySnapshotStatus };
 
 export const DELETED_USER_DISPLAY_NAME = 'Deleted User' as const;
 
@@ -53,6 +58,7 @@ export interface MessageSenderDto {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface ConversationParticipantDto {
@@ -60,6 +66,7 @@ export interface ConversationParticipantDto {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
   role: ParticipantRole;
   joinedAt: string;
   lastReadAt: string;
@@ -72,6 +79,8 @@ export interface MessageDto {
   sender: MessageSenderDto | null;
   senderDisplayName: string;
   body: string;
+  hasStorySnapshot?: boolean;
+  storySnapshot?: MessageStorySnapshotDto | null;
   createdAt: string;
 }
 
@@ -80,6 +89,7 @@ export interface ConversationLastMessageDto {
   senderId: string | null;
   senderDisplayName: string;
   body: string;
+  hasStorySnapshot?: boolean;
   createdAt: string;
 }
 

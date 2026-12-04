@@ -92,6 +92,8 @@ function realtimePayloadToMessageDto(payload: RealtimeMessagePayload): MessageDt
       : null,
     senderDisplayName: hasSender ? payload.senderName! : DELETED_USER_DISPLAY_NAME,
     body: payload.body,
+    hasStorySnapshot: payload.hasStorySnapshot ?? Boolean(payload.storySnapshot),
+    storySnapshot: payload.storySnapshot ?? null,
     createdAt: payload.createdAt,
   };
 }
@@ -116,6 +118,8 @@ function unreadEventToMessageDto(event: RealtimeMessageUnreadEvent): MessageDto 
     senderDisplayName:
       event.senderId && event.senderName ? event.senderName : DELETED_USER_DISPLAY_NAME,
     body: event.body,
+    hasStorySnapshot: event.hasStorySnapshot ?? Boolean(event.storySnapshot),
+    storySnapshot: event.storySnapshot ?? null,
     createdAt: event.createdAt,
   };
 }
@@ -647,6 +651,7 @@ export function MessengerView({
                 senderId: dto.senderId,
                 senderDisplayName: dto.senderDisplayName,
                 body: dto.body,
+                hasStorySnapshot: dto.hasStorySnapshot,
                 createdAt: dto.createdAt,
               },
               lastMessageAt: dto.createdAt,
@@ -681,6 +686,7 @@ export function MessengerView({
             senderId: previewMessageDto.senderId,
             senderDisplayName: previewMessageDto.senderDisplayName,
             body: previewMessageDto.body,
+            hasStorySnapshot: previewMessageDto.hasStorySnapshot,
             createdAt: previewMessageDto.createdAt,
           }
         : null;

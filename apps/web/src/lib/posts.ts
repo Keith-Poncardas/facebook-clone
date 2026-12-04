@@ -56,6 +56,7 @@ import {
   getAcceptedFriendIds,
   getFollowingIds,
 } from './social-relationships';
+import { getStoryRingStatusMap } from './story-rings';
 
 export type PostsRedisClientLike = Pick<BetterAuthRedisClientLike, 'del'> &
   Partial<RateLimitRedisEvaluator> &
@@ -272,9 +273,16 @@ export async function hydratePosts(
     new Set([...topLevelPostIds, ...availableSharedPosts.map((row) => row.id)]),
   );
 
-  // 2. Batch-fetch authors, media, engagement counts, and viewer's like state in parallel.
-  const [authorRows, mediaRows, likeCounts, commentCounts, shareCounts, viewerLikeRows] =
-    await Promise.all([
+  // 2. Batch-fetch authors, media, engagement counts, viewer's like state, and story ring status in parallel.
+  const [
+    authorRows,
+    mediaRows,
+    likeCounts,
+    commentCounts,
+    shareCounts,
+    viewerLikeRows,
+    storyRingMap,
+  ] = await Promise.all([
       db
         .select(PUBLIC_USER_COLUMNS)
         .from(users)
@@ -324,6 +332,7 @@ export async function hydratePosts(
               and(eq(postLikes.userId, normalizedViewer), inArray(postLikes.postId, topLevelPostIds)),
             )
         : Promise.resolve([]),
+      getStoryRingStatusMap(db, normalizedViewer, distinctAuthorIds),
     ]);
 
   const authorById = new Map<string, PostAuthorDto>(
@@ -334,6 +343,7 @@ export async function hydratePosts(
         name: row.name,
         username: row.username,
         image: row.image,
+        storyRing: storyRingMap[row.id] ?? 'none',
       },
     ]),
   );
