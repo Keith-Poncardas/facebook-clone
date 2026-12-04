@@ -68,6 +68,12 @@ export async function attachPubSubBridge(
             senderUsername: payload.message.senderUsername,
             senderImage: payload.message.senderImage,
             body: payload.message.body,
+            ...(payload.message.hasStorySnapshot !== undefined
+              ? { hasStorySnapshot: payload.message.hasStorySnapshot }
+              : {}),
+            ...(payload.message.storySnapshot !== undefined
+              ? { storySnapshot: payload.message.storySnapshot }
+              : {}),
             createdAt: payload.message.createdAt,
           });
         }

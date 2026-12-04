@@ -34,3 +34,7 @@ upstream_hashes:
 ## 6. Acceptance Criteria
 - [ ] Criterion 1
 - [ ] Criterion 2
+
+## 7. Open Questions & Ambiguities
+<!-- List any unresolved ambiguities as `- [ ] Question ...`. Replace with `None — all ambiguities resolved.` before `atool approve spec`. -->
+None — all ambiguities resolved.

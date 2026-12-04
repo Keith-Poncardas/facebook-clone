@@ -187,4 +187,50 @@ describe('media-validation magic-byte & anti-spoofing security checks', () => {
       expect((error as AppError).statusCode).toBe(400);
     }
   });
+
+  it('validates STORY_IMAGE uploads (<= 4 MB, JPEG/PNG/WebP only, rejects GIF and >4 MB)', () => {
+    expect(
+      validateImageUpload({
+        bytes: makeSizedJpeg(LIMITS.STORY_IMAGE_MAX_BYTES),
+        purpose: 'STORY_IMAGE',
+        declaredMimeType: 'image/jpeg',
+      }),
+    ).toEqual({
+      purpose: 'STORY_IMAGE',
+      mimeType: 'image/jpeg',
+      byteSize: LIMITS.STORY_IMAGE_MAX_BYTES,
+    });
+
+    expect(
+      validateImageUpload({
+        bytes: WEBP_VP8X_BYTES,
+        purpose: 'STORY_IMAGE',
+        declaredMimeType: 'image/webp',
+      }).mimeType,
+    ).toBe('image/webp');
+
+    // GIF disallowed for STORY_IMAGE -> 415
+    try {
+      validateImageUpload({
+        bytes: GIF89A_BYTES,
+        purpose: 'STORY_IMAGE',
+        declaredMimeType: 'image/gif',
+      });
+      expect.unreachable('Expected GIF story image to be rejected');
+    } catch (error) {
+      expect((error as AppError).statusCode).toBe(415);
+    }
+
+    // 1 byte over STORY_IMAGE cap -> 413
+    try {
+      validateImageUpload({
+        bytes: makeSizedJpeg(LIMITS.STORY_IMAGE_MAX_BYTES + 1),
+        purpose: 'STORY_IMAGE',
+        declaredMimeType: 'image/jpeg',
+      });
+      expect.unreachable('Expected oversized story image to fail');
+    } catch (error) {
+      expect((error as AppError).statusCode).toBe(413);
+    }
+  });
 });

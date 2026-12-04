@@ -1,10 +1,10 @@
 ---
 artifact: database-architecture
 status: approved
-version: 2
-updated_at: '2026-12-01T15:19:26Z'
+version: 3
+updated_at: '2026-12-03T17:46:52Z'
 upstream_hashes:
-  project_context: 52024b1cd273917ef4f6a556a2cabe365bdc678a1dce8a2c2b7200d8687f8cc2
+  project_context: b2e73bb03c5a32a9ce9b942ce946cfa56ae848606157c6e5e8a221a885ccf253
 ---
 
 # Database Architecture
@@ -99,22 +99,56 @@ Better Auth transient verification records (required for Google OAuth PKCE/state
 ### 2.2 Media & Posts Tables
 
 #### `media_assets`
-Single authoritative table tracking every image uploaded through `/api/uploads` to Cloudinary (post images and user profile pictures only). Prevents cross-user Cloudinary asset hijacking and simplifies asset cleanup.
+Single authoritative table tracking every image uploaded through `/api/uploads` to Cloudinary (post images, user profile pictures, and story images). Prevents cross-user Cloudinary asset hijacking and simplifies asset cleanup.
 
 | Column | Type | Nullability | Key / Default | Notes |
 |---|---|---|---|---|
 | `id` | `uuid` | NOT NULL | PK | Returned by `/api/uploads` for attachment |
-| `owner_id` | `uuid` | NOT NULL | FK → `users.id` (`ON DELETE CASCADE`) | Must match authenticated user when attaching to a post or avatar |
-| `purpose` | `media_purpose_enum` | NOT NULL | — | Enum: `'POST_IMAGE'`, `'AVATAR'` |
-| `attached_post_id` | `uuid` | NULL | FK → `posts.id` (`ON DELETE CASCADE`) | NULL while pending upload or when `purpose = 'AVATAR'` |
+| `owner_id` | `uuid` | NOT NULL | FK → `users.id` (`ON DELETE CASCADE`) | Must match authenticated user when attaching to a post, avatar, or story |
+| `purpose` | `media_purpose_enum` | NOT NULL | — | Enum: `'POST_IMAGE'`, `'AVATAR'`, `'STORY_IMAGE'` |
+| `attached_post_id` | `uuid` | NULL | FK → `posts.id` (`ON DELETE CASCADE`) | NULL while pending upload or when `purpose <> 'POST_IMAGE'` |
+| `attached_story_id` | `uuid` | NULL | FK → `stories.id` (`ON DELETE CASCADE`) | NULL while pending upload or when `purpose <> 'STORY_IMAGE'` |
 | `display_order` | `smallint` | NULL | — | `0..3` when attached to a post; NULL otherwise |
 | `cloudinary_public_id` | `varchar(255)` | NOT NULL | UK | Used for Cloudinary CDN deletion |
 | `secure_url` | `text` | NOT NULL | — | HTTPS Cloudinary delivery URL |
-| `mime_type` | `varchar(50)` | NOT NULL | — | Server-verified via magic bytes (`image/jpeg`, `image/png`, `image/webp`, `image/gif`) |
-| `byte_size` | `integer` | NOT NULL | — | `<= 4_194_304` (4 MB) for posts; `<= 2_097_152` (2 MB) for avatars |
+| `mime_type` | `varchar(50)` | NOT NULL | — | Server-verified via magic bytes (`image/jpeg`, `image/png`, `image/webp`; `image/gif` allowed for `POST_IMAGE` only) |
+| `byte_size` | `integer` | NOT NULL | — | `<= 4_194_304` (4 MB) for posts & stories; `<= 2_097_152` (2 MB) for avatars |
 | `width` | `integer` | NULL | — | Image width in pixels |
 | `height` | `integer` | NULL | — | Image height in pixels |
 | `created_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | Enables future orphan cleanup of unattached uploads |
+
+#### `stories`
+Ephemeral 24-hour Facebook-like My Day stories (`IMAGE` or `TEXT`, max 3 active per user). Expired rows (`expires_at <= now()`) are strictly excluded from active feeds, viewers, and avatar rings while retained in PostgreSQL so linked chat reply snapshots deterministically display `"Story expired"`.
+
+| Column | Type | Nullability | Key / Default | Notes |
+|---|---|---|---|---|
+| `id` | `uuid` | NOT NULL | PK | UUIDv7; used in `/stories/[id]` |
+| `author_id` | `uuid` | NOT NULL | FK → `users.id` (`ON DELETE CASCADE`) | Hard-deleted on account deletion |
+| `type` | `story_type_enum` | NOT NULL | — | Enum: `'IMAGE'`, `'TEXT'` |
+| `visibility` | `story_visibility_enum` | NOT NULL | DEFAULT `'PUBLIC'` | Enum: `'PUBLIC'` (all authenticated users), `'PRIVATE'` (author-only) |
+| `media_asset_id` | `uuid` | NULL | UK, FK → `media_assets.id` (`ON DELETE CASCADE`) | Required for `IMAGE`; MUST be NULL for `TEXT` |
+| `text_content` | `varchar(280)` | NULL | — | Required (`1..280` chars) for `TEXT`; MUST be NULL for `IMAGE` (no captions/overlays) |
+| `background_style` | `story_background_enum` | NULL | — | Enum: `'OCEAN_BLUE'`, `'SUNSET_CORAL'`, `'MIDNIGHT_SLATE'`; required for `TEXT`, NULL for `IMAGE` |
+| `expires_at` | `timestamptz` | NOT NULL | — | Strictly `created_at + interval '24 hours'` |
+| `created_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | Slideshow chronological order key |
+
+#### `story_reactions`
+Per-story binary Heart reaction toggle table (composite PK prevents duplicate reactions per user).
+
+| Column | Type | Nullability | Key / Default | Notes |
+|---|---|---|---|---|
+| `story_id` | `uuid` | NOT NULL | PK, FK → `stories.id` (`ON DELETE CASCADE`) | — |
+| `user_id` | `uuid` | NOT NULL | PK, FK → `users.id` (`ON DELETE CASCADE`) | Non-author enforced at service layer |
+| `created_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | — |
+
+#### `story_views`
+Tracks per-viewer story views for author viewer counts/lists and seen vs unseen avatar story ring states.
+
+| Column | Type | Nullability | Key / Default | Notes |
+|---|---|---|---|---|
+| `story_id` | `uuid` | NOT NULL | PK, FK → `stories.id` (`ON DELETE CASCADE`) | — |
+| `viewer_id` | `uuid` | NOT NULL | PK, FK → `users.id` (`ON DELETE CASCADE`) | — |
+| `viewed_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | Idempotent upsert (`ON CONFLICT DO NOTHING`) |
 
 #### `posts`
 Stores original posts and in-app reposts / quote-shares.
@@ -228,7 +262,7 @@ Tracks conversation membership, group admin roles, and per-conversation unread w
 | `joined_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | Tie-breaker for automatic admin handoff (oldest remaining member) |
 
 #### `messages`
-Text-only message log (no attachment columns by design).
+Text-only user message log with optional native story-reply reference (`story_id` + `has_story_snapshot`; no general user file/media attachment columns).
 
 | Column | Type | Nullability | Key / Default | Notes |
 |---|---|---|---|---|
@@ -236,6 +270,8 @@ Text-only message log (no attachment columns by design).
 | `conversation_id` | `uuid` | NOT NULL | FK → `conversations.id` (`ON DELETE CASCADE`) | — |
 | `sender_id` | `uuid` | NULL | FK → `users.id` (`ON DELETE SET NULL`) | `NULL` after sender account deletion → UI renders `"Deleted User"` |
 | `body` | `text` | NOT NULL | — | 1..2,000 characters; text-only |
+| `has_story_snapshot` | `boolean` | NOT NULL | DEFAULT `false` | Distinguishes a story reply whose original story was deleted (`story_id IS NULL` → `"Story unavailable"`) from a normal message |
+| `story_id` | `uuid` | NULL | FK → `stories.id` (`ON DELETE SET NULL`) | References original story for clickable snapshot preview; expired stories render `"Story expired"` |
 | `created_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | Cursor-pagination sort key |
 
 ---
@@ -250,10 +286,12 @@ Persisted in-app notification feed with toggle-spam deduplication.
 | `id` | `uuid` | NOT NULL | PK | — |
 | `recipient_id` | `uuid` | NOT NULL | FK → `users.id` (`ON DELETE CASCADE`) | — |
 | `actor_id` | `uuid` | NOT NULL | FK → `users.id` (`ON DELETE CASCADE`) | Cleans up actor's notifications on account deletion |
-| `type` | `notification_type_enum` | NOT NULL | — | `'POST_LIKE'`, `'POST_COMMENT'`, `'COMMENT_REPLY'`, `'COMMENT_LIKE'`, `'POST_SHARE'`, `'FRIEND_REQUEST'`, `'FRIEND_ACCEPT'`, `'NEW_FOLLOWER'` |
+| `type` | `notification_type_enum` | NOT NULL | — | `'POST_LIKE'`, `'POST_COMMENT'`, `'COMMENT_REPLY'`, `'COMMENT_LIKE'`, `'POST_SHARE'`, `'FRIEND_REQUEST'`, `'FRIEND_ACCEPT'`, `'NEW_FOLLOWER'`, `'STORY_HEART'`, `'STORY_REPLY'` |
 | `post_id` | `uuid` | NULL | FK → `posts.id` (`ON DELETE CASCADE`) | Related post (when applicable) |
 | `comment_id` | `uuid` | NULL | FK → `comments.id` (`ON DELETE CASCADE`) | Related comment (when applicable) |
-| `dedup_key` | `varchar(160)` | NULL | — | Populated only for toggleable types (`POST_LIKE`, `COMMENT_LIKE`, `NEW_FOLLOWER`, `FRIEND_REQUEST`) |
+| `story_id` | `uuid` | NULL | FK → `stories.id` (`ON DELETE CASCADE`) | Related story (for `STORY_HEART` and `STORY_REPLY`) |
+| `conversation_id` | `uuid` | NULL | FK → `conversations.id` (`ON DELETE CASCADE`) | Related DM thread (for `STORY_REPLY` redirect to `/messages?c=[id]`) |
+| `dedup_key` | `varchar(160)` | NULL | — | Populated for toggleable types (`POST_LIKE`, `COMMENT_LIKE`, `NEW_FOLLOWER`, `FRIEND_REQUEST`, `STORY_HEART`) and retry-safe `STORY_REPLY` (`STORY_REPLY:<messageId>`) |
 | `is_read` | `boolean` | NOT NULL | DEFAULT `false` | — |
 | `read_at` | `timestamptz` | NULL | — | — |
 | `created_at` | `timestamptz` | NOT NULL | DEFAULT `now()` | — |
@@ -314,9 +352,17 @@ Persisted in-app notification feed with toggle-spam deduplication.
 - **Username rules:** `UNIQUE (username)` on `users`; `CHECK (username ~ '^[a-z0-9_]{3,30}$')`.
 - **Media asset limits & integrity:**
   - `UNIQUE (cloudinary_public_id)`.
-  - `CHECK (byte_size > 0 AND ((purpose = 'POST_IMAGE' AND byte_size <= 4194304) OR (purpose = 'AVATAR' AND byte_size <= 2097152)))`.
+  - `CHECK (byte_size > 0 AND ((purpose IN ('POST_IMAGE', 'STORY_IMAGE') AND byte_size <= 4194304) OR (purpose = 'AVATAR' AND byte_size <= 2097152)))`.
+  - `CHECK (NOT (attached_post_id IS NOT NULL AND attached_story_id IS NOT NULL))` (an asset attaches to at most one entity).
   - `CHECK ((attached_post_id IS NULL AND display_order IS NULL) OR (attached_post_id IS NOT NULL AND purpose = 'POST_IMAGE' AND display_order BETWEEN 0 AND 3))`.
-  - Partial unique index: `UNIQUE (attached_post_id, display_order) WHERE attached_post_id IS NOT NULL` (enforces max 4 ordered images per post at the DB layer).
+  - `CHECK (attached_story_id IS NULL OR purpose = 'STORY_IMAGE')`.
+  - Partial unique index: `UNIQUE (attached_post_id, display_order) WHERE attached_post_id IS NOT NULL` (enforces max 4 ordered images per post at the DB layer) and `UNIQUE (attached_story_id) WHERE attached_story_id IS NOT NULL`.
+- **Stories invariants:**
+  - `CHECK ((type = 'IMAGE' AND media_asset_id IS NOT NULL AND text_content IS NULL AND background_style IS NULL) OR (type = 'TEXT' AND media_asset_id IS NULL AND text_content IS NOT NULL AND char_length(btrim(text_content)) BETWEEN 1 AND 280 AND background_style IS NOT NULL))`.
+  - `CHECK (expires_at > created_at)`.
+  - `UNIQUE (media_asset_id) WHERE media_asset_id IS NOT NULL`.
+  - Max **3 active non-expired stories** per user (`expires_at > now()`): enforced transactionally by locking the author's `users` row (`SELECT id FROM users WHERE id = :authorId FOR UPDATE`) before counting active stories and inserting.
+  - `messages`: `CHECK (story_id IS NULL OR has_story_snapshot = true)`.
 - **Post content & sharing invariants:**
   - `CHECK (content IS NULL OR char_length(content) <= 5000)`.
   - `CHECK (shared_post_id IS NULL OR is_share = true)`.
@@ -347,8 +393,8 @@ Account deletion runs inside a single PostgreSQL transaction (after re-authentic
    - Delete authored comments with zero child comments bottom-up (`depth = 3`, then `depth = 2`, then `depth = 1`).
    - Update any remaining authored comments (which have active child replies from other users): `SET author_id = NULL, content = NULL, deleted_at = now()`.
 4. **Delete User Row (`DELETE FROM users WHERE id = :userId`):**
-   - Cascades automatically delete: `sessions`, `accounts`, `posts` (and all comments/likes on those posts), `media_assets`, `post_likes`, `comment_likes`, `friendships`, `follows`, `notifications` (received & triggered), and remaining `conversation_participants` rows.
-   - `ON DELETE SET NULL` automatically anonymizes `messages.sender_id = NULL` (`"Deleted User"`) and detaches `posts.shared_post_id = NULL` (`"Post unavailable"`).
+   - Cascades automatically delete: `sessions`, `accounts`, `posts` (and all comments/likes on those posts), `stories` (and all `story_reactions` / `story_views`), `media_assets` (including `STORY_IMAGE`), `post_likes`, `comment_likes`, `friendships`, `follows`, `notifications` (received & triggered), and remaining `conversation_participants` rows.
+   - `ON DELETE SET NULL` automatically anonymizes `messages.sender_id = NULL` (`"Deleted User"`), detaches `messages.story_id = NULL` (`"Story unavailable"` when `has_story_snapshot = true`), and detaches `posts.shared_post_id = NULL` (`"Post unavailable"`).
    - Clean up any `DIRECT` conversations that now have 0 remaining participants.
 5. **Commit Transaction → Post-Commit Side Effects:**
    - Purge Better Auth session keys & profile cache from Redis; publish `rt:control:disconnect` to immediately drop active Socket.IO connections.
@@ -363,8 +409,11 @@ Account deletion runs inside a single PostgreSQL transaction (after re-authentic
   - `users`: PK `(id)`, UNIQUE `(email)`, UNIQUE `(username)`, GIN `pg_trgm` on `(username gin_trgm_ops)` and `(name gin_trgm_ops)`, B-tree `(updated_at DESC)` for sitemap generation.
   - `sessions`: UNIQUE `(token)`, B-tree `(user_id)`, B-tree `(expires_at)` for expired session cleanup.
   - `accounts`: UNIQUE `(provider_id, account_id)`, B-tree `(user_id)`.
-- **Media Assets:**
-  - `media_assets`: UNIQUE `(cloudinary_public_id)`, partial UNIQUE `(attached_post_id, display_order) WHERE attached_post_id IS NOT NULL`, B-tree `(owner_id, created_at DESC)`.
+- **Media Assets & Stories:**
+  - `media_assets`: UNIQUE `(cloudinary_public_id)`, partial UNIQUE `(attached_post_id, display_order) WHERE attached_post_id IS NOT NULL`, partial UNIQUE `(attached_story_id) WHERE attached_story_id IS NOT NULL`, B-tree `(owner_id, created_at DESC)`.
+  - `stories`: B-tree `(author_id, expires_at DESC, created_at ASC)` (author active cap check & grouped slideshow lookup), B-tree `(expires_at DESC, visibility, author_id)` (batched avatar story-ring & Newsfeed tray hydration), partial UNIQUE `(media_asset_id) WHERE media_asset_id IS NOT NULL`.
+  - `story_reactions`: PK `(story_id, user_id)`, B-tree `(user_id, created_at DESC)`.
+  - `story_views`: PK `(story_id, viewer_id)`, B-tree `(viewer_id, story_id)` (batched seen/unseen ring status lookup).
 - **Posts & Likes:**
   - `posts`: B-tree `(author_id, created_at DESC, id DESC)` (owner & friend feed/profile), B-tree `(author_id, visibility, created_at DESC, id DESC)` (follower/public profile), partial B-tree `(updated_at DESC) WHERE visibility = 'PUBLIC'` (sitemap), partial GIN `pg_trgm` `(content gin_trgm_ops) WHERE visibility = 'PUBLIC'` (public post search), B-tree `(shared_post_id) WHERE shared_post_id IS NOT NULL` (share counts).
   - `post_likes`: PK `(post_id, user_id)`, B-tree `(user_id, created_at DESC)`.
@@ -377,7 +426,7 @@ Account deletion runs inside a single PostgreSQL transaction (after re-authentic
 - **Messaging:**
   - `conversations`: UNIQUE `(direct_pair_key) WHERE direct_pair_key IS NOT NULL`, B-tree `(last_message_at DESC NULLS LAST)`.
   - `conversation_participants`: PK `(conversation_id, user_id)`, B-tree `(user_id, conversation_id)` (inbox lookup), B-tree `(conversation_id, joined_at ASC)` (admin auto-transfer).
-  - `messages`: B-tree `(conversation_id, created_at DESC, id DESC)` (cursor-paginated history & unread counts), B-tree `(sender_id) WHERE sender_id IS NOT NULL`.
+  - `messages`: B-tree `(conversation_id, created_at DESC, id DESC)` (cursor-paginated history & unread counts), B-tree `(sender_id) WHERE sender_id IS NOT NULL`, partial B-tree `(story_id) WHERE story_id IS NOT NULL`.
 - **Notifications:**
   - `notifications`: B-tree `(recipient_id, created_at DESC, id DESC)` (notification feed), partial B-tree `(recipient_id) WHERE is_read = false` (fast unread badge count), partial UNIQUE `(recipient_id, actor_id, dedup_key) WHERE dedup_key IS NOT NULL`.
 

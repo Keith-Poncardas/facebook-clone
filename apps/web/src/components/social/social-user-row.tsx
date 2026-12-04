@@ -30,7 +30,11 @@ export function SocialUserRow({
         onClick={onNavigate}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Avatar className="size-12 shrink-0 border border-border">
+        <Avatar
+          className="size-12 shrink-0 border border-border"
+          storyRing={user.storyRing ?? 'none'}
+          data-testid={`social-user-avatar-${user.username}`}
+        >
           {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>

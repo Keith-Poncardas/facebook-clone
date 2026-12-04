@@ -43,6 +43,7 @@ import {
 } from './comment-types';
 import { createNotificationSafely, type NotificationRedisClientLike } from './notifications';
 import { canViewerSeePost } from './posts';
+import { getStoryRingStatusMap } from './story-rings';
 
 export type CommentsRedisClientLike = Partial<RateLimitRedisEvaluator> & NotificationRedisClientLike;
 
@@ -283,7 +284,7 @@ async function hydrateSingleComment(
     ),
   );
 
-  const [authorRows, likeCountRows, viewerLikeRows, ancestorRows] = await Promise.all([
+  const [authorRows, likeCountRows, viewerLikeRows, ancestorRows, storyRingMap] = await Promise.all([
     row.authorId && row.deletedAt === null
       ? db.select(PUBLIC_USER_COLUMNS).from(users).where(eq(users.id, row.authorId)).limit(1)
       : Promise.resolve([]),
@@ -310,6 +311,9 @@ async function hydrateSingleComment(
           .from(comments)
           .where(inArray(comments.id, ancestorIds))
       : Promise.resolve([]),
+    row.authorId && row.deletedAt === null
+      ? getStoryRingStatusMap(db, normalizedViewer, [row.authorId])
+      : Promise.resolve<Record<string, 'none' | 'unseen' | 'seen'>>({}),
   ]);
 
   const authorMap = new Map<string, CommentAuthorDto>();
@@ -319,6 +323,7 @@ async function hydrateSingleComment(
       name: authorRow.name,
       username: authorRow.username,
       image: authorRow.image,
+      storyRing: storyRingMap[authorRow.id] ?? 'none',
     });
   }
 
@@ -475,8 +480,8 @@ export async function listPostComments(
     ),
   );
 
-  // Batch-fetch public authors, like counts, and viewer likes in parallel (zero N+1).
-  const [authorRows, likeCountRows, viewerLikeRows] = await Promise.all([
+  // Batch-fetch public authors, like counts, viewer likes, and story rings in parallel (zero N+1).
+  const [authorRows, likeCountRows, viewerLikeRows, storyRingMap] = await Promise.all([
     distinctAuthorIds.length > 0
       ? deps.db
           .select(PUBLIC_USER_COLUMNS)
@@ -502,6 +507,7 @@ export async function listPostComments(
             ),
           )
       : Promise.resolve([]),
+    getStoryRingStatusMap(deps.db, normalizedViewer, distinctAuthorIds),
   ]);
 
   const authorMap = new Map<string, CommentAuthorDto>();
@@ -511,6 +517,7 @@ export async function listPostComments(
       name: authorRow.name,
       username: authorRow.username,
       image: authorRow.image,
+      storyRing: storyRingMap[authorRow.id] ?? 'none',
     });
   }
 

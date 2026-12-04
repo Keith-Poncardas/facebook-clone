@@ -11,6 +11,7 @@ import { listUserPosts } from '@/lib/posts';
 import { getPublicProfileByUsername } from '@/lib/profiles';
 import { buildProfileMetadata } from '@/lib/seo';
 import { getViewerRelationship } from '@/lib/social-relationships';
+import { getStoryRingStatusMap } from '@/lib/story-rings';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,13 +40,20 @@ export default async function UserProfilePage({ params }: ProfilePageProps) {
   const isOwnProfile = Boolean(session && session.user.id === profile.id);
 
   if (session) {
-    const [initialRelationship, initialTimeline, unreadMessagesCount, unreadNotificationsCount] =
-      await Promise.all([
-        isOwnProfile ? Promise.resolve(null) : getViewerRelationship(db, session.user.id, profile.id),
-        listUserPosts({ db }, profile.username, session.user.id, { limit: 10 }),
-        getUnreadMessagesCount(db, session.user.id),
-        getServerUnreadNotificationsCount(db, session.user.id),
-      ]);
+    const [
+      initialRelationship,
+      initialTimeline,
+      unreadMessagesCount,
+      unreadNotificationsCount,
+      storyRingMap,
+    ] = await Promise.all([
+      isOwnProfile ? Promise.resolve(null) : getViewerRelationship(db, session.user.id, profile.id),
+      listUserPosts({ db }, profile.username, session.user.id, { limit: 10 }),
+      getUnreadMessagesCount(db, session.user.id),
+      getServerUnreadNotificationsCount(db, session.user.id),
+      getStoryRingStatusMap(db, session.user.id, [profile.id]),
+    ]);
+    const initialStoryRingStatus = storyRingMap[profile.id] ?? 'none';
 
     const shellUser = {
       id: session.user.id,
@@ -66,6 +74,7 @@ export default async function UserProfilePage({ params }: ProfilePageProps) {
           isOwnProfile={isOwnProfile}
           isAuthenticated={true}
           initialRelationship={initialRelationship}
+          initialStoryRingStatus={initialStoryRingStatus}
           composerUser={isOwnProfile ? shellUser : null}
           initialPosts={initialTimeline.items}
           initialNextCursor={initialTimeline.nextCursor}

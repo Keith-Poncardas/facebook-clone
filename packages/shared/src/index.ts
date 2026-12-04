@@ -10,6 +10,11 @@ export {
   PARTICIPANT_ROLES,
   POST_IMAGE_MIME_TYPES,
   POST_VISIBILITIES,
+  STORY_BACKGROUNDS,
+  STORY_IMAGE_MIME_TYPES,
+  STORY_RING_STATUSES,
+  STORY_TYPES,
+  STORY_VISIBILITIES,
   THEME_PREFERENCES,
   USERNAME_REGEX,
   type AvatarImageMimeType,
@@ -21,6 +26,11 @@ export {
   type ParticipantRole,
   type PostImageMimeType,
   type PostVisibility,
+  type StoryBackground,
+  type StoryImageMimeType,
+  type StoryRingStatus,
+  type StoryType,
+  type StoryVisibility,
   type ThemePreference,
 } from './constants.js';
 export { formatZodEnvError } from './env.js';
@@ -43,6 +53,8 @@ export {
 } from './errors.js';
 export {
   conversationRoomActionSchema,
+  messageStorySnapshotSchema,
+  messageStorySnapshotStatusSchema,
   presenceQuerySchema,
   presenceStatusEventSchema,
   presenceStatusSchema,
@@ -64,6 +76,8 @@ export {
   typingIndicatorEventSchema,
   type ConversationRoomAck,
   type ConversationRoomActionPayload,
+  type MessageStorySnapshotDto,
+  type MessageStorySnapshotStatus,
   type PresenceHeartbeatAck,
   type PresenceQueryAck,
   type PresenceQueryPayload,

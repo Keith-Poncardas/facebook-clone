@@ -11,10 +11,13 @@ import {
   inArray,
   isNull,
   lt,
+  mediaAssets,
   messages,
   ne,
   or,
+  PUBLIC_USER_COLUMNS,
   sql,
+  stories,
   users,
 } from '@repo/db';
 import {
@@ -43,11 +46,13 @@ import {
   type MarkConversationReadResultDto,
   type MessageDto,
   type MessageSenderDto,
+  type MessageStorySnapshotDto,
   type PaginatedConversationsDto,
   type PaginatedMessagesDto,
   type RemoveGroupMemberResultDto,
 } from './messaging-types';
 import { publishEvictEvent, publishMessageEvent, publishReadEvent } from './realtime-publisher';
+import { getStoryRingStatusMap } from './story-rings';
 
 export interface MessagingServiceDeps {
   db: Database;
@@ -154,6 +159,7 @@ async function hydrateConversations(
         id: messages.id,
         senderId: messages.senderId,
         body: messages.body,
+        hasStorySnapshot: messages.hasStorySnapshot,
         createdAt: messages.createdAt,
         senderName: users.name,
       })
@@ -189,6 +195,9 @@ async function hydrateConversations(
       .groupBy(messages.conversationId),
   ]);
 
+  const uniqueParticipantIds = Array.from(new Set(participantRows.map((row) => row.userId)));
+  const storyRingMap = await getStoryRingStatusMap(db, viewerId, uniqueParticipantIds);
+
   const participantsByConv = new Map<string, ConversationParticipantDto[]>();
   for (const row of participantRows) {
     const list = participantsByConv.get(row.conversationId) ?? [];
@@ -197,6 +206,7 @@ async function hydrateConversations(
       name: row.name,
       username: row.username,
       image: row.image,
+      storyRing: storyRingMap[row.userId] ?? 'none',
       role: row.role,
       joinedAt: row.joinedAt.toISOString(),
       lastReadAt: row.lastReadAt.toISOString(),
@@ -211,6 +221,7 @@ async function hydrateConversations(
       senderId: row.senderId,
       senderDisplayName: row.senderId && row.senderName ? row.senderName : DELETED_USER_DISPLAY_NAME,
       body: row.body,
+      hasStorySnapshot: row.hasStorySnapshot,
       createdAt: row.createdAt.toISOString(),
     });
   }
@@ -233,6 +244,7 @@ async function hydrateConversations(
           name: otherParticipant.name,
           username: otherParticipant.username,
           image: otherParticipant.image,
+          storyRing: otherParticipant.storyRing ?? 'none',
         }
       : null;
 
@@ -853,9 +865,160 @@ export async function leaveGroupConversation(
   };
 }
 
+function createUnavailableStorySnapshot(): MessageStorySnapshotDto {
+  return {
+    status: 'unavailable',
+    storyId: null,
+    authorId: null,
+    authorName: null,
+    authorUsername: null,
+    type: null,
+    imageUrl: null,
+    textContent: null,
+    backgroundStyle: null,
+    expiresAt: null,
+  };
+}
+
+/**
+ * Batched, zero-N+1 hydration of story snapshots for a page of conversation messages.
+ * Strictly enforces visibility BEFORE expiry so unauthorized viewers never learn
+ * content, metadata, or expiration timing of another user's PRIVATE story.
+ */
+async function hydrateMessageStorySnapshots(
+  db: DbExecutor,
+  viewerId: string,
+  rows: ReadonlyArray<{
+    id: string;
+    hasStorySnapshot: boolean;
+    storyId: string | null;
+  }>,
+  now: Date,
+): Promise<Map<string, MessageStorySnapshotDto | null>> {
+  const result = new Map<string, MessageStorySnapshotDto | null>();
+  const referencedStoryIds = Array.from(
+    new Set(
+      rows
+        .filter((row) => row.hasStorySnapshot && typeof row.storyId === 'string')
+        .map((row) => row.storyId as string),
+    ),
+  );
+
+  if (referencedStoryIds.length === 0) {
+    for (const row of rows) {
+      result.set(row.id, row.hasStorySnapshot ? createUnavailableStorySnapshot() : null);
+    }
+    return result;
+  }
+
+  const storyRows = await db
+    .select({
+      id: stories.id,
+      authorId: stories.authorId,
+      type: stories.type,
+      visibility: stories.visibility,
+      mediaAssetId: stories.mediaAssetId,
+      textContent: stories.textContent,
+      backgroundStyle: stories.backgroundStyle,
+      expiresAt: stories.expiresAt,
+    })
+    .from(stories)
+    .where(inArray(stories.id, referencedStoryIds));
+
+  const authorIds = Array.from(new Set(storyRows.map((story) => story.authorId)));
+  const mediaAssetIds = Array.from(
+    new Set(
+      storyRows
+        .map((story) => story.mediaAssetId)
+        .filter((id): id is string => typeof id === 'string'),
+    ),
+  );
+
+  const [authorRows, assetRows] = await Promise.all([
+    authorIds.length > 0
+      ? db.select(PUBLIC_USER_COLUMNS).from(users).where(inArray(users.id, authorIds))
+      : Promise.resolve([]),
+    mediaAssetIds.length > 0
+      ? db
+          .select({
+            id: mediaAssets.id,
+            secureUrl: mediaAssets.secureUrl,
+          })
+          .from(mediaAssets)
+          .where(inArray(mediaAssets.id, mediaAssetIds))
+      : Promise.resolve([]),
+  ]);
+
+  const storyById = new Map(storyRows.map((story) => [story.id, story]));
+  const authorById = new Map(authorRows.map((author) => [author.id, author]));
+  const assetById = new Map(assetRows.map((asset) => [asset.id, asset]));
+  const nowMs = now.getTime();
+
+  for (const row of rows) {
+    if (!row.hasStorySnapshot) {
+      result.set(row.id, null);
+      continue;
+    }
+
+    if (!row.storyId) {
+      result.set(row.id, createUnavailableStorySnapshot());
+      continue;
+    }
+
+    const story = storyById.get(row.storyId);
+    if (!story) {
+      result.set(row.id, createUnavailableStorySnapshot());
+      continue;
+    }
+
+    // Privacy check BEFORE expiry: non-author cannot probe or view a PRIVATE story.
+    if (story.visibility === 'PRIVATE' && story.authorId !== viewerId) {
+      result.set(row.id, createUnavailableStorySnapshot());
+      continue;
+    }
+
+    const author = authorById.get(story.authorId);
+
+    // Expired stories stay in PostgreSQL so Messenger deterministically renders "Story expired"
+    // without exposing expired media URLs or text content.
+    if (story.expiresAt.getTime() <= nowMs) {
+      result.set(row.id, {
+        status: 'expired',
+        storyId: story.id,
+        authorId: story.authorId,
+        authorName: author?.name ?? null,
+        authorUsername: author?.username ?? null,
+        type: null,
+        imageUrl: null,
+        textContent: null,
+        backgroundStyle: null,
+        expiresAt: story.expiresAt.toISOString(),
+      });
+      continue;
+    }
+
+    const asset = story.mediaAssetId ? assetById.get(story.mediaAssetId) : undefined;
+    result.set(row.id, {
+      status: 'available',
+      storyId: story.id,
+      authorId: story.authorId,
+      authorName: author?.name ?? null,
+      authorUsername: author?.username ?? null,
+      type: story.type,
+      imageUrl: story.type === 'IMAGE' ? (asset?.secureUrl ?? null) : null,
+      textContent: story.type === 'TEXT' ? story.textContent : null,
+      backgroundStyle: story.type === 'TEXT' ? story.backgroundStyle : null,
+      expiresAt: story.expiresAt.toISOString(),
+    });
+  }
+
+  return result;
+}
+
 /**
  * Cursor-paginated reverse-chronological message history `(created_at DESC, id DESC)`.
- * Renders anonymized deleted senders (`sender_id = NULL`) as `"Deleted User"`.
+ * Renders anonymized deleted senders (`sender_id = NULL`) as `"Deleted User"` and
+ * batch-hydrates visibility- and expiry-aware story reply snapshots with zero N+1 queries.
  */
 export async function listConversationMessages(
   deps: MessagingServiceDeps,
@@ -888,6 +1051,8 @@ export async function listConversationMessages(
       conversationId: messages.conversationId,
       senderId: messages.senderId,
       body: messages.body,
+      hasStorySnapshot: messages.hasStorySnapshot,
+      storyId: messages.storyId,
       createdAt: messages.createdAt,
       senderName: users.name,
       senderUsername: users.username,
@@ -901,6 +1066,8 @@ export async function listConversationMessages(
 
   const hasMore = rows.length > pageSize;
   const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+  const now = (deps.now ?? (() => new Date()))();
+  const snapshotByMessageId = await hydrateMessageStorySnapshots(deps.db, viewerId, pageRows, now);
 
   const items: MessageDto[] = pageRows.map((row) => {
     const hasSender = Boolean(row.senderId && row.senderName && row.senderUsername);
@@ -920,6 +1087,8 @@ export async function listConversationMessages(
       sender,
       senderDisplayName: sender ? sender.name : DELETED_USER_DISPLAY_NAME,
       body: row.body,
+      hasStorySnapshot: row.hasStorySnapshot,
+      storySnapshot: snapshotByMessageId.get(row.id) ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   });
@@ -1045,6 +1214,8 @@ export async function sendConversationMessage(
     sender,
     senderDisplayName: sender.name,
     body: insertedMessage.body,
+    hasStorySnapshot: false,
+    storySnapshot: null,
     createdAt: createdAtIso,
   };
 }

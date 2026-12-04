@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { type PresenceStatus } from '@repo/shared';
+import { type PresenceStatus, type StoryRingStatus } from '@repo/shared';
 import { MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,6 +17,7 @@ export interface ContactPerson {
   name: string;
   username: string;
   image: string | null;
+  storyRing?: StoryRingStatus;
 }
 
 export interface ContactsWidgetProps {
@@ -193,7 +194,11 @@ export function ContactsWidget({ initialContacts }: ContactsWidgetProps) {
                     className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                   >
                     <span className="relative shrink-0">
-                      <Avatar className="size-8">
+                      <Avatar
+                        className="size-8"
+                        storyRing={contact.storyRing ?? 'none'}
+                        data-testid={`contact-avatar-${contact.username}`}
+                      >
                         {contact.image ? (
                           <AvatarImage src={contact.image} alt={contact.name} />
                         ) : null}
@@ -206,7 +211,7 @@ export function ContactsWidget({ initialContacts }: ContactsWidgetProps) {
                         data-status={online ? 'online' : 'offline'}
                         aria-label={online ? 'Online' : 'Offline'}
                         className={cn(
-                          'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-card',
+                          'absolute -bottom-0.5 -right-0.5 z-10 size-2.5 rounded-full ring-2 ring-card',
                           online ? 'bg-emerald-500' : 'bg-muted-foreground/40',
                         )}
                       />

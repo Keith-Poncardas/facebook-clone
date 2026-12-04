@@ -21,6 +21,11 @@ export const LIMITS = {
   POST_MAX_IMAGES: 4,
   POST_IMAGE_MAX_BYTES: 4 * 1024 * 1024, // 4,194,304 bytes (4 MB)
   AVATAR_IMAGE_MAX_BYTES: 2 * 1024 * 1024, // 2,097,152 bytes (2 MB)
+  STORY_IMAGE_MAX_BYTES: 4 * 1024 * 1024, // 4,194,304 bytes (4 MB)
+  STORY_MAX_ACTIVE: 3,
+  STORY_TTL_HOURS: 24,
+  STORY_TEXT_MIN_LENGTH: 1,
+  STORY_TEXT_MAX_LENGTH: 280,
   COMMENT_CONTENT_MIN_LENGTH: 1,
   COMMENT_CONTENT_MAX_LENGTH: 2_000,
   COMMENT_MAX_DEPTH: 3,
@@ -54,11 +59,30 @@ export const AVATAR_IMAGE_MIME_TYPES = [
 ] as const;
 export type AvatarImageMimeType = (typeof AVATAR_IMAGE_MIME_TYPES)[number];
 
+export const STORY_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+export type StoryImageMimeType = (typeof STORY_IMAGE_MIME_TYPES)[number];
+
 export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
-export const MEDIA_PURPOSES = ['POST_IMAGE', 'AVATAR'] as const;
+export const MEDIA_PURPOSES = ['POST_IMAGE', 'AVATAR', 'STORY_IMAGE'] as const;
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
+
+export const STORY_TYPES = ['IMAGE', 'TEXT'] as const;
+export type StoryType = (typeof STORY_TYPES)[number];
+
+export const STORY_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
+export type StoryVisibility = (typeof STORY_VISIBILITIES)[number];
+
+export const STORY_BACKGROUNDS = ['OCEAN_BLUE', 'SUNSET_CORAL', 'MIDNIGHT_SLATE'] as const;
+export type StoryBackground = (typeof STORY_BACKGROUNDS)[number];
+
+export const STORY_RING_STATUSES = ['none', 'unseen', 'seen'] as const;
+export type StoryRingStatus = (typeof STORY_RING_STATUSES)[number];
 
 export const POST_VISIBILITIES = ['PUBLIC', 'FRIENDS', 'ONLY_ME'] as const;
 export type PostVisibility = (typeof POST_VISIBILITIES)[number];
@@ -81,5 +105,7 @@ export const NOTIFICATION_TYPES = [
   'FRIEND_REQUEST',
   'FRIEND_ACCEPT',
   'NEW_FOLLOWER',
+  'STORY_HEART',
+  'STORY_REPLY',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
