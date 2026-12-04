@@ -3,6 +3,27 @@
 All notable changes to **SocialBook (`facebook-clone`)** are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) in lockstep across all workspace packages (`facebook-clone`, `@repo/web`, `@repo/realtime`, `@repo/db`, `@repo/shared`).
 
+## [1.1.0] - 2026-12-04
+
+Feature release completing **`PHASE-7` — Stories (My Day), Chat Snapshots & Story Indicators** (`FEAT-001`–`FEAT-004`, 21/21 specifications implemented).
+
+### Added
+- **Stories Data Model, `STORY_IMAGE` Uploads & Core APIs (`FEAT-001`):**
+  - Added Drizzle schema and SQL migration (`0002_stories_my_day.sql`) for `stories`, `story_reactions`, and `story_views` with strict `IMAGE` vs `TEXT` CHECK constraints, composite PKs, and composite query indexes (`stories_author_expires_created_idx`, `stories_expires_vis_author_idx`).
+  - Expanded `/api/uploads` with `purpose: 'STORY_IMAGE'` (`<= 4 MB`, strictly `image/jpeg`, `image/png`, `image/webp`; GIF rejected server-side via magic-byte inspection).
+  - Implemented core authenticated Stories APIs (`/api/stories`, `/feed`, `/users/[username]`, `/[id]`, `/[id]/view`, `/[id]/views`) with transactional `FOR UPDATE` locking enforcing max 3 active non-expired stories under concurrency, 24-hour auto-expiry filtering, strict backend `PUBLIC` vs author-only `PRIVATE` authorization, early author deletion with best-effort Cloudinary cleanup, and Hybrid Account Deletion cleanup.
+- **Newsfeed Story Tray, Creator & Slideshow Viewer UI (`FEAT-002`):**
+  - Built the Facebook-inspired Newsfeed Story Tray below the post composer (`Create story` card → `Your story` → unseen groups newest-first → seen groups).
+  - Built the Story Creator supporting Image-only stories (zero captions/overlays) and Text stories (`<= 280` chars) with 3 high-contrast gradient styles (`OCEAN_BLUE`, `SUNSET_CORAL`, `MIDNIGHT_SLATE`) and live active slot enforcement (`3/3` cap).
+  - Built the responsive desktop & mobile 5-second auto-advancing Slideshow Viewer with top progress segments, pause/resume, story/user navigation, author viewer counts & viewer list, early delete confirmation, and authenticated `/stories/[id]` deep-link route (`noindex, nofollow` + `/robots.txt` disallow).
+- **Story Heart Reactions, Messenger Reply Snapshots & Notifications (`FEAT-003`):**
+  - Added per-story non-self Heart toggle (`POST /api/stories/[id]/heart`) with composite-PK duplicate prevention and deduplicated real-time `STORY_HEART` notifications linking to `/stories/[storyId]`.
+  - Added direct Story Replies (`POST /api/stories/[id]/reply`) auto-creating or reusing existing 1-on-1 `DIRECT` Messenger conversations (`messages.story_id` + `has_story_snapshot`) with retry-safe idempotency, live `rt:events:message` delivery, and `STORY_REPLY` notifications linking to `/messages?c=[conversationId]`.
+  - Built native clickable Messenger story snapshot cards (`IMAGE` & `TEXT`) with batched zero-N+1 hydration and deterministic `"Story expired"` vs `"Story unavailable"` fallback states.
+- **Visibility-Aware Story Ring Avatar Indicators & 16-Scenario E2E Suite (`FEAT-004`):**
+  - Extended shared `<Avatar />` with `storyRing` (`'none' | 'unseen' | 'seen'`) and `storyRingTone` (`'default' | 'on-media'`), built reusable interactive `<StoryAvatar />` overlay triggers, and rolled out visibility-aware story rings via single batched `getStoryRingStatusMap` queries (zero N+1) across Story Tray, Profiles (`/u/[username]`, keeping shared Redis public profile cache viewer-agnostic), Messenger list & chat panel header, Contacts, Feed/Posts/Shared Posts/Comments, Search/Discover/Friends/Follows, and Notifications.
+  - Added comprehensive desktop & mobile Playwright E2E regression suite (`apps/web/e2e/stories.spec.ts`) and PostgreSQL ring-hydration integration tests verifying all 16 Stories acceptance scenarios.
+
 ## [1.0.1] - 2026-12-03
 
 Production hotfix resolving stale Next.js Client Router Cache snapshots on authenticated navigation, unread notification badge snap-back, and delayed/stale Messenger sidebar previews and read state.
